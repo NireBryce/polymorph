@@ -6,15 +6,19 @@
     python3 scripts/run_recipe.py ship-land 12 --allow-base experimental
 
 Reads this repo's justfile, so the recipes cannot drift from it, and runs the
-subset of just that file uses: a `# comment` line above a recipe is its
-description; a header is `NAME [PARAM ...] [*VARIADIC]: [DEPENDENCY ...]`;
-body lines are indented and each runs in `sh` from the repo root, echoed to
-stderr first unless it starts with `@`; `{{PARAM}}` is replaced by the
-shell-quoted argument. Dependencies run first, each recipe at most once.
-The first failing line stops the run with its exit status, as just does.
+subset of just that file uses: `set positional-arguments` as the first line;
+a `# comment` line above a recipe is its description; a header is
+`NAME [PARAM ...] [*VARIADIC]: [DEPENDENCY ...]`; body lines are indented and
+each runs in `sh` from the repo root, echoed to stderr first unless it starts
+with `@`, with the recipe's arguments as the positional parameters (`"$@"`,
+`"$1"`), as just does under that setting. Dependencies run first, with no
+arguments, each recipe at most once. The first failing line stops the run
+with its exit status, as just does.
 
-Anything else just can do (settings, variables, `import`, shebang recipes,
-expressions in `{{ }}`) is refused with exit 2 and the line that uses it:
+`{{ }}` in a body is refused: just pastes `{{PARAM}}` into the command text
+unquoted, so the shell would read an argument's quotes and `$(...)` before the
+tool sees it. Anything else just can do (other settings, variables, `import`,
+shebang recipes) is refused with exit 2 and the line that uses it:
 put the logic in a script under scripts/ instead (scripts/self_check.py is
 the worked example). tests/test_run_recipe.py parses the real justfile, so a
 recipe this runner cannot run fails the unit tests.
@@ -22,7 +26,6 @@ recipe this runner cannot run fails the unit tests.
 from __future__ import annotations
 
 import re
-import shlex
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -31,8 +34,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 HEADER_RE = re.compile(r"^(?P<name>[a-z][a-z0-9-]*)(?P<params>(?: +\*?[a-z_][a-z0-9_]*)*) *:"
                        r"(?P<deps>(?: +[a-z][a-z0-9-]*)*) *$")
-PLACEHOLDER_RE = re.compile(r"\{\{(.*?)\}\}")
-PARAM_NAME_RE = re.compile(r"[a-z_][a-z0-9_]*")
+POSITIONAL_SETTING = "set positional-arguments"
 
 
 class JustfileError(Exception):
@@ -53,17 +55,23 @@ def parse_justfile(text: str) -> dict[str, Recipe]:
     recipes: dict[str, Recipe] = {}
     comment_lines: list[str] = []
     current: Recipe | None = None
-    for line_number, line in enumerate(text.splitlines(), start=1):
+    lines = text.splitlines()
+    positional = bool(lines) and lines[0].strip() == POSITIONAL_SETTING
+    for line_number, line in enumerate(lines, start=1):
         where = f"justfile:{line_number}"
+        if line.strip() == POSITIONAL_SETTING:
+            if line_number != 1:
+                raise JustfileError(f"{where}: {POSITIONAL_SETTING!r} must be the first line")
+            continue
         if line.startswith(("    ", "\t")):
             if current is None:
                 raise JustfileError(f"{where}: indented line outside a recipe")
             body_line = line.strip()
             if not current.lines and body_line.startswith("#!"):
                 raise JustfileError(f"{where}: shebang recipe {current.name!r}; move it into scripts/")
-            for placeholder in PLACEHOLDER_RE.findall(body_line):
-                if placeholder.strip() not in [param.lstrip("*") for param in current.params]:
-                    raise JustfileError(f"{where}: {{{{{placeholder}}}}} is not a parameter of {current.name!r}")
+            if "{{" in body_line:
+                raise JustfileError(f'{where}: {{{{ }}}} in {current.name!r}: just pastes it into the command '
+                                    'unquoted; pass arguments with "$@" (or "$1") instead')
             current.lines.append(body_line)
             continue
         current = None
@@ -78,6 +86,9 @@ def parse_justfile(text: str) -> dict[str, Recipe]:
             params = header["params"].split()
             if any(param.startswith("*") for param in params[:-1]):
                 raise JustfileError(f"{where}: only the last parameter may be variadic")
+            if params and not positional:
+                raise JustfileError(f"{where}: {header['name']!r} takes parameters, so the justfile's first line "
+                                    f"must be {POSITIONAL_SETTING!r}")
             current = Recipe(header["name"], params, header["deps"].split(), " ".join(comment_lines))
             if current.name in recipes:
                 raise JustfileError(f"{where}: recipe {current.name!r} is declared twice")
@@ -92,28 +103,20 @@ def parse_justfile(text: str) -> dict[str, Recipe]:
     return recipes
 
 
-def bind_arguments(recipe: Recipe, args: list[str]) -> dict[str, str]:
-    """Each parameter name -> its shell-quoted text; JustfileError on a wrong argument count."""
+def check_argument_count(recipe: Recipe, args: list[str]) -> None:
+    """JustfileError with the recipe's usage when ARGS cannot fill its parameters."""
     required = [param for param in recipe.params if not param.startswith("*")]
-    variadic = recipe.params[-1].lstrip("*") if recipe.params and recipe.params[-1].startswith("*") else None
-    if len(args) < len(required) or (variadic is None and len(args) > len(required)):
+    has_variadic = bool(recipe.params) and recipe.params[-1].startswith("*")
+    if len(args) < len(required) or (not has_variadic and len(args) > len(required)):
         usage = " ".join(param.upper() if not param.startswith("*") else f"[{param[1:].upper()} ...]"
                          for param in recipe.params)
         raise JustfileError(f"usage: run_recipe.py {recipe.name} {usage}".rstrip())
-    bound = {name: shlex.quote(value) for name, value in zip(required, args)}
-    if variadic is not None:
-        bound[variadic] = " ".join(shlex.quote(value) for value in args[len(required):])
-    return bound
-
-
-def render_line(line: str, bound: dict[str, str]) -> str:
-    return PLACEHOLDER_RE.sub(lambda match: bound[match.group(1).strip()], line)
 
 
 def run(recipes: dict[str, Recipe], name: str, args: list[str], already_run: set[str] | None = None) -> int:
     already_run = set() if already_run is None else already_run
     recipe = recipes[name]
-    bound = bind_arguments(recipe, args)
+    check_argument_count(recipe, args)
     for dep in recipe.deps:
         if dep not in already_run:
             rc = run(recipes, dep, [], already_run)
@@ -122,10 +125,11 @@ def run(recipes: dict[str, Recipe], name: str, args: list[str], already_run: set
     already_run.add(name)
     for line_number, line in enumerate(recipe.lines, start=1):
         quiet = line.startswith("@")
-        command = render_line(line[1:] if quiet else line, bound)
+        command = line[1:] if quiet else line
         if not quiet:
             print(command, file=sys.stderr, flush=True)
-        rc = subprocess.run(command, shell=True, cwd=ROOT).returncode
+        # the arguments go to sh as $1..$n, never into the command text
+        rc = subprocess.run(["sh", "-c", command, name, *args], cwd=ROOT).returncode
         if rc != 0:
             print(f"error: recipe `{name}` failed on line {line_number} with exit code {rc}", file=sys.stderr)
             return rc
