@@ -11,9 +11,10 @@ when_to_use: Starting work in a worktree, before editing paths another agent may
 Any session that changes files in a worktree of this clone. Not for
 read-only questions, and not for per-tool-call tracing: one line per event.
 The style guide, the guards and the way to undo all of this are in
-`prototypes/agent-log/style-guide.md`; the code is
-`prototypes/agent-log/agent_log.py`. It is a prototype: its README lists what
-it does not do yet.
+backchannel's [style-guide.md](https://github.com/NireBryce/backchannel/blob/main/style-guide.md); the code is
+`vendor/backchannel/agent_log.py`, a copy of NireBryce/backchannel
+(`vendor/backchannel/README.md`; never edit the copy). It is experimental:
+backchannel's README lists what it does not do yet.
 
 Worktree setup is skill `use-a-worktree`. `read` shows the claims and
 entries of every worktree of this clone, not only yours.
@@ -85,4 +86,4 @@ archived one goes through `flag` and `resolve --redact`.
 
 Write `abandon`; the entries stay, which is the point. The next agent reads
 them to see what was tried. Archive them with another PR only if the record
-is worth keeping (`prototypes/agent-log/style-guide.md`, "Dropped work").
+is worth keeping (backchannel's [style guide](https://github.com/NireBryce/backchannel/blob/main/style-guide.md), "Dropped work").

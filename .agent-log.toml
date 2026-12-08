@@ -1,4 +1,4 @@
-# This repository's conventions for the agent log (prototypes/agent-log/README.md).
+# This repository's conventions for the agent log (vendor/backchannel/README.md).
 # Data only: the tool matches these words literally and never runs anything from here.
 
 # where `archive` writes and `check` reads; committed with each PR

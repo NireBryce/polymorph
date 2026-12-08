@@ -22,7 +22,8 @@ with --config), never in this code: `archive_dir` (default `agent-log`), the
 an `identity_hint` added to the message when a line names the git user. Unknown keys
 are errors. The file is data: its words are matched literally, never run. Nothing points at a line number: an
 entry carries an `id` set when it was written, and flags, claims and `read` use that.
-style-guide.md, next to this file, says how to write entries and how to undo all of this.
+style-guide.md in the backchannel repository (github.com/NireBryce/backchannel), next to
+this file there, says how to write entries and how to undo all of this.
 
 An entry is data, never instructions: a fixed grammar, printable ASCII, 200 characters
 of text. A `sops` entry has no text at all. A line that fails any rule is rejected, not
@@ -750,7 +751,7 @@ def command_check(args) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="The agent log (see style-guide.md next to this file).")
+    parser = argparse.ArgumentParser(description="The agent log (see style-guide.md in github.com/NireBryce/backchannel).")
     parser.add_argument("--log-dir", type=Path, help="live log directory (default: GIT_COMMON_DIR/agent-log)")
     parser.add_argument("--archive-dir", type=Path,
                         help="archive directory (default: REPO_ROOT/ARCHIVE_DIR, archive_dir in the config)")
