@@ -96,7 +96,7 @@ just agent-log ARGS  # the agent log: add, read, archive, prune, flag, resolve (
 just preflight       # test + docs + lint + check + self-check + agent-log-check: what CI runs
 just reference       # rewrite docs/usage.md and man/polymorph.1 from the argparse parser (just reference-check: fail if stale)
 just install-hooks   # point git at .githooks (pre-commit runs docs and lint)
-just ci-wait [PR|BRANCH]   # wait for CI on the head commit: prints `sha7 status conclusion` and mergeStateStatus; exit 0 only if success and CLEAN (--timeout, default 900s)
+just ci-wait [PR|BRANCH]   # wait for CI on the head commit: prints `sha7 status conclusion` and mergeStateStatus; exit 0 only if the PR head is the branch's tip on origin (or --expect-sha), success, and CLEAN (--timeout, default 900s)
 just ship-land PR    # merge pinned to the head, sync the base branch --ff-only, delete branch and worktree; refuses unless ci-wait would pass; closes the issues the PR body names with Closes/Fixes/Resolves #N
 python3 scripts/run_recipe.py [RECIPE ...]   # without just: lists or runs justfile recipes (same file, same order); `preflight` is what CI runs
 ```

@@ -24,6 +24,12 @@ def runs(*pairs):
 
 PR_VIEW = ["gh", "pr", "view"]
 RUN_LIST = ["gh", "run", "list"]
+LS_REMOTE = ["git", "ls-remote"]
+
+
+def tip(sha, branch="feat/x"):
+    """`git ls-remote origin refs/heads/BRANCH` naming SHA as the branch's tip on the remote."""
+    return out(out=f"{sha}\trefs/heads/{branch}\n")
 
 
 def script(name, args, stubs, cwd=None):
@@ -32,8 +38,9 @@ def script(name, args, stubs, cwd=None):
 
 
 class CiWaitTests(unittest.TestCase):
-    def wait(self, scenario, *args):
-        s = Stubs(scenario)
+    def wait(self, scenario, *args, tips=(SHA,)):
+        # the remote tip of the PR branch; a scenario's own ls-remote rule comes first and wins
+        s = Stubs(scenario + [{"match": LS_REMOTE, "outputs": [tip(sha) for sha in tips]}])
         r = script("ci_wait.py", ["7", "--interval", "0", *args], s)
         return r, s
 
@@ -108,12 +115,68 @@ class CiWaitTests(unittest.TestCase):
     def test_follows_a_new_head_commit(self):
         r, s = self.wait([{"match": PR_VIEW, "outputs": [js(pr(sha=SHA, merge="BLOCKED")), js(pr(sha=NEW))]},
                           {"match": RUN_LIST + ["--commit", SHA], "outputs": [js(runs(("in_progress", None)))]},
-                          {"match": RUN_LIST + ["--commit", NEW], "outputs": [js(runs(("completed", "success")))]}])
+                          {"match": RUN_LIST + ["--commit", NEW], "outputs": [js(runs(("completed", "success")))]}],
+                         tips=(SHA, NEW))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue(r.stdout.startswith("1111111"))
 
+    # issue #112: right after a push, GitHub can still report the previous head as the PR's,
+    # with that head's green run; the branch's tip on the remote is already the new commit
+    def test_stale_pr_head_with_green_run_is_not_success(self):
+        r, s = self.wait([{"match": PR_VIEW, "outputs": [js(pr(sha=SHA)), js(pr(sha=NEW))]},
+                          {"match": RUN_LIST + ["--commit", SHA], "outputs": [js(runs(("completed", "success")))]},
+                          {"match": RUN_LIST + ["--commit", NEW], "outputs": [js(runs(("completed", "success")))]}],
+                         tips=(NEW,))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(r.stdout.startswith("1111111"), r.stdout)
+        self.assertIn("abcdef0", r.stderr)   # the stale head was seen and waited past, not hidden
+
+    def test_stale_pr_head_with_red_run_is_not_failure(self):
+        # a red run on the previous head says nothing about the pushed one
+        r, _ = self.wait([{"match": PR_VIEW, "outputs": [js(pr(sha=SHA, merge="UNSTABLE")), js(pr(sha=NEW))]},
+                          {"match": RUN_LIST + ["--commit", SHA], "outputs": [js(runs(("completed", "failure")))]},
+                          {"match": RUN_LIST + ["--commit", NEW], "outputs": [js(runs(("completed", "success")))]}],
+                         tips=(NEW,))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_pr_head_that_never_catches_up_times_out(self):
+        r, _ = self.wait([{"match": PR_VIEW, "outputs": [js(pr(sha=SHA))]},
+                          {"match": RUN_LIST, "outputs": [js(runs(("completed", "success")))]}],
+                         "--timeout", "0.2", tips=(NEW,))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("1111111", r.stderr)
+
+    def test_expect_sha_is_used_instead_of_the_remote_tip(self):
+        r, s = self.wait([{"match": PR_VIEW, "outputs": [js(pr(sha=SHA)), js(pr(sha=NEW))]},
+                          {"match": RUN_LIST, "outputs": [js(runs(("completed", "success")))]}],
+                         "--expect-sha", NEW[:7], tips=(SHA,))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(r.stdout.startswith("1111111"), r.stdout)
+        self.assertEqual([c for c in s.calls() if c[:2] == LS_REMOTE], [])
+
+    def test_expect_sha_that_is_not_hex_is_refused(self):
+        r, s = self.wait([{"match": PR_VIEW, "outputs": [js(pr())]},
+                          {"match": RUN_LIST, "outputs": [js(runs(("completed", "success")))]}],
+                         "--expect-sha", "HEAD", "--timeout", "0.2")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertEqual([c for c in s.calls() if c[:1] == ["gh"]], [])
+
+    def test_branch_missing_on_the_remote_fails_closed(self):
+        r, _ = self.wait([{"match": PR_VIEW, "outputs": [js(pr())]},
+                          {"match": RUN_LIST, "outputs": [js(runs(("completed", "success")))]},
+                          {"match": LS_REMOTE, "outputs": [out(rc=2)]}])
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("feat/x", r.stderr)
+
+    def test_remote_tip_is_read_for_the_pr_head_branch(self):
+        r, s = self.wait([{"match": PR_VIEW, "outputs": [js(pr())]},
+                          {"match": RUN_LIST, "outputs": [js(runs(("completed", "success")))]}])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(["git", "ls-remote", "origin", "refs/heads/feat/x"], s.calls())
+
     def test_default_target_is_current_branch(self):
         s = Stubs([{"match": ["git", "branch"], "outputs": [out(out="feat/x\n")]},
+                   {"match": LS_REMOTE, "outputs": [tip(SHA)]},
                    {"match": PR_VIEW, "outputs": [js(pr())]},
                    {"match": RUN_LIST, "outputs": [js(runs(("completed", "success")))]}])
         r = script("ci_wait.py", ["--interval", "0"], s)
@@ -123,8 +186,10 @@ class CiWaitTests(unittest.TestCase):
 
 def land_scenario(merge_out=None, trees="", merge_state="CLEAN", commits=2, delete=None, final="MERGED",
                   branch="feat/x", base="main", cross=False, default="main", branch_d=None,
-                  local_sha=SHA, other_prs=(), body="", issue_states=("OPEN",), close_out=None):
+                  local_sha=SHA, other_prs=(), body="", issue_states=("OPEN",), close_out=None,
+                  remote_tip=SHA):
     return [
+        {"match": LS_REMOTE, "outputs": [tip(remote_tip, branch)]},
         {"match": ["gh", "pr", "view", "7", "--json", "body"], "outputs": [js({"body": body})]},
         {"match": ["gh", "issue", "view"], "outputs": [js({"state": state}) for state in issue_states]},
         {"match": ["gh", "issue", "close"], "outputs": [close_out or out()]},
@@ -187,6 +252,12 @@ class ShipLandTests(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertEqual(self.gh_merge(calls), [])
         self.assertNotIn(["git", "push", "origin", "--delete", "feat/x"], calls)
+
+    def test_stale_pr_head_is_not_merged(self):
+        # issue #112: the PR head GitHub reports lags the branch's tip on the remote
+        r, calls = self.land(land_scenario(trees=TREES, remote_tip=NEW))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertEqual(self.gh_merge(calls), [])
 
     def test_failed_merge_deletes_nothing(self):
         r, calls = self.land(land_scenario(merge_out=out(1, err="head branch was modified")))
