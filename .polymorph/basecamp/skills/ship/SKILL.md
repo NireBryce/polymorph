@@ -79,9 +79,15 @@ gh pr create --base experimental --title "<subject>" --body-file <file>
   `Refs #N` for one it only touches. `ship-land` closes the `Closes` ones
   after the merge (step 3).
 - Say which rung you reached (unit tests, ran the CLI, live harness).
+- When the change involved choices the user did not ask for, list them
+  under "Choices I made that the user didn't ask for" (AGENTS.md, "Before
+  calling it done").
 - End the body, before the bottom disclosure, with `## Risk and impact`:
   a risk and an impact out of 10, one line of reason each, on the scale
   in `wiki/risk-and-impact.md`.
+- Before `gh pr create`, run `python3 scripts/no_faces.py message
+  <body-file>`: kaomoji and text faces stay in the chat (AGENTS.md,
+  "Writing"). It exits 1 and names the line when it finds one.
 
 ## 2. Wait for CI, then ask
 
