@@ -60,8 +60,6 @@ config_path = ".zcode/config.json"
 format = "json"
 template = "claude-like"                   # shipped writer: claude-like (hooks.enabled + hooks.events) or claude-settings (hooks.<Event>)
 delivery = "direct"                        # optional: "adapter" (default) or "direct"; see below
-context_file = "AGENTS.md"
-skills_dir = ".agents/skills"
 
 [tools]                 # class -> native tool names (str or list)
 shell = "Bash"
@@ -111,7 +109,9 @@ Required: `schema`, `name`, `config_path`, `format`, `template`, and the tables 
 `[events]`, `[capabilities]` (all five keys), `[payload_in]`, `[payload_out]`; an empty table
 is valid. `generate`, `validate`, and `check` apply the same rule (loading a mapping runs
 `validate_mapping`), so a mapping missing one is refused by all three. Optional: `verified`,
-`context_file`, `skills_dir`, `delivery`.
+`delivery`. `context_file` and `skills_dir` were removed: a mapping that sets either is
+refused, and what a harness reads (memory files, skills) is said by its coverage table
+("Inventory and coverage tables").
 
 A classed `payload_in` key must be one of the canonical fields (`shell.command`,
 `edit.file_path`, `read.file_path`, `read.path`, `read.pattern`, `read.glob`); any other

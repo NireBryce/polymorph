@@ -51,7 +51,7 @@ and the safe default is `false`.
 | Mapping | `verified` | Basis |
 |---|---|---|
 | `claude` | absent | Hook files running under Claude Code with these field names, plus a captured session via t3code (see [observed-t3code.md](observed-t3code.md)) and a live VS Code session whose payloads matched `payload_in`. No deny seen to stop a call, so no `verified`. |
-| `zcode` | present | Comments in hook scripts that already run under ZCode (payload shape, `ask` treated as allow), plus two live probe rounds on 2026-11-04 (see [observed-zcode-session.md](observed-zcode-session.md)): exit 2 blocks, JSON answers are ignored, the post event fires, input rewrites are not honoured. `skills_dir` and `context_file` are best guesses. |
+| `zcode` | present | Comments in hook scripts that already run under ZCode (payload shape, `ask` treated as allow), plus two live probe rounds on 2026-11-04 (see [observed-zcode-session.md](observed-zcode-session.md)): exit 2 blocks, JSON answers are ignored, the post event fires, input rewrites are not honoured. What it reads for memory and skills is in `coverage/zcode.toml`. |
 | `gemini` | absent | A draft from an issue sketch. Every name is a guess. No fixtures. |
 
 Read the mapping's own header comment before relying on it; it states what is and is not
@@ -88,7 +88,6 @@ covered.
   are lost.
 - A mapping's `format` may validate as `toml` or `yaml`, but only `json` can be generated,
   and only with the `claude-settings` and `claude-like` templates.
-- `context_file` and `skills_dir` are recorded and validated but nothing uses them yet.
 - Hooks must be a single bare script path; commands with arguments are refused.
 
 ### Built-in memory

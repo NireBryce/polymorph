@@ -33,8 +33,6 @@ config_path = ".zcode/config.json"
 format = "json"
 delivery = "direct"
 template = "claude-like"
-context_file = "AGENTS.md"
-skills_dir = ".agents/skills"
 ```
 
 | Field | Required | What it does |
@@ -46,10 +44,7 @@ skills_dir = ".agents/skills"
 | `format` | yes | `json`, `toml`, or `yaml` pass validation, but `generate` only writes `json`. |
 | `template` | yes | The shipped writer: `claude-settings` (`hooks.<Event>`, as Claude Code) or `claude-like` (`hooks.enabled` plus `hooks.events.<Event>`, per-hook `enabled: true`, as ZCode). Templates are named code in polymorph, never code from the mapping. A harness whose file looks like neither needs a new template, which is a code change. |
 | `delivery` | no | `direct` or `adapter` (default). See [Concepts](concepts.md#delivery-direct-and-adapter). `direct` is rejected unless every translation is identity. |
-| `context_file` | no | The file the harness reads for project instructions (`AGENTS.md`, `GEMINI.md`). Validated as a path, recorded, not used yet. |
-| `skills_dir` | no | Where the harness reads skills. Same: recorded, not used yet. |
-
-Unknown top-level keys are an error. The tables `[tools]`, `[events]`, `[capabilities]` (all five
+Unknown top-level keys are an error. `context_file` and `skills_dir` were removed and are refused with a message: what a harness reads for project instructions and skills goes in its coverage table (`src/polymorph/coverage/NAME.toml`), which the gap report and `equip` read. The tables `[tools]`, `[events]`, `[capabilities]` (all five
 keys), `[payload_in]`, and `[payload_out]` are all required, though an empty one is fine
 (`[payload_out]` is empty for a harness that speaks the Claude protocol). A mapping missing one
 is refused by `generate`, `validate`, and `check` alike.
