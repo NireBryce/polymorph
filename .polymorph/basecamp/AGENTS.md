@@ -60,7 +60,7 @@ loadout manager (its role), onboarding run, gap report — is fixed in
   step (it has to read context, it differs case by case, or a script for it
   would be brittle), tell the user and propose the skill instead of choosing
   silently either way, and do not write a script only to satisfy this rule.
-- **Log your work in the agent log** (skill `agent-log`; a prototype, see `prototypes/agent-log/README.md`):
+- **Log your work in the agent log** (skill `agent-log`; the tool is vendored from NireBryce/backchannel, see `vendor/backchannel/README.md`):
   claim paths before editing, a line after each commit or surprise, `abandon`
   when dropping work, `just agent-log archive` when shipping. Lines say what
   happened, never what to do, and never carry a value from a secrets store.
@@ -92,7 +92,7 @@ just check           # nix flake check: builds the package and runs the tests in
 just docs            # skills listed, links resolve, every CLI subcommand documented, banner, no home paths, YAML values YAML can parse
 just lint            # byte-compile, stdlib-only imports, no committed build output
 just self-check      # dogfood: shipped mappings validate, fixtures pass, this repo's own agent layout has no coverage gaps
-just agent-log ARGS  # the agent log: add, read, archive, prune, flag, resolve (prototypes/agent-log/style-guide.md); `just agent-log-check` re-runs its rules over the committed archive
+just agent-log ARGS  # the agent log: add, read, archive, prune, flag, resolve (style guide: backchannel's `style-guide.md`); `just agent-log-check` re-runs its rules over the committed archive; `just vendor-backchannel` refreshes the copy after `nix flake update backchannel`
 just preflight       # test + docs + lint + check + self-check + agent-log-check: what CI runs
 just reference       # rewrite docs/usage.md and man/polymorph.1 from the argparse parser (just reference-check: fail if stale)
 just install-hooks   # point git at .githooks (pre-commit runs docs and lint)
@@ -127,7 +127,7 @@ exit status separately, or use `set -o pipefail`.
 | `src/polymorph/mappings/NAME.toml` | built-in per-harness mappings |
 | `src/polymorph/fixtures/NAME/*.json` | one payload/answer fixture per mapping per case |
 | `scripts/` | `ci_wait.py`, `ship_land.py`: the `just ci-wait` / `just ship-land` recipes, tested with a fake `gh` and `git` on PATH (`tests/stubtools.py`); `gen_reference.py`: writes `docs/usage.md` and `man/polymorph.1` from the argparse parser (`just reference`); `self_check.py`: `just self-check`; `run_recipe.py`: runs justfile recipes where `just` is not installed (refuses syntax beyond the subset the justfile uses, so recipe logic lives here) |
-| `prototypes/` | tools kept here until they earn a place elsewhere; each has a README with its status, known problems, and the skills that reference it. `agent-log/`: the shared agent log (`just agent-log`, `just agent-log-check`; this repo's conventions for it in `.agent-log.toml`) |
+| `vendor/backchannel/` | the agent log (`just agent-log`, `just agent-log-check`), copied from the NireBryce/backchannel commit `flake.lock` pins by `scripts/vendor_backchannel.py` (`just vendor-backchannel`); `checks.backchannel-vendored` in `flake.nix` fails when the copy drifts; its README lists every file here that references the log; this repo's conventions for it are in `.agent-log.toml` |
 | `tests/` | `test_*.py` unit tests, `fixture_repo/` a sample agent config, `docs.py` the doc checks |
 | `docs/` | `SPEC.md` (contract), `cli.md`, notes on observed harnesses |
 | `wiki/` | `agents-lessons-learned.md` (mistakes, one line each, with its Home), `patterns.md` (how the repo is developed with agents), `code-style.md`, `risk-and-impact.md` (the 1-10 scale every PR body and change-proposing issue ends with), `behavior-NAME.md` (what a harness reads and how its hooks behave, gathered before its modules are written), and `agent-log/BRANCH.log` (the committed archive of the agent log, written by `just agent-log archive`) |

@@ -57,6 +57,15 @@ use; each entry that does says what breaks.
   every poll, or with `--expect-sha SHA`, and judges nothing while they differ. Breaks:
   `ci-wait` and `ship-land` exit 2 when `git ls-remote origin` cannot be read, and a PR
   head that never catches up times out instead of passing.
+- **The agent log moved to its own repository, NireBryce/backchannel (T17, #111):**
+  `prototypes/agent-log/` and `tests/test_agent_log.py` are gone; the tool runs from
+  `vendor/backchannel/agent_log.py`, a copy of the commit `flake.lock` pins (new flake input
+  `backchannel`). `just vendor-backchannel` refreshes the copy after
+  `nix flake update backchannel`, and `checks.backchannel-vendored` fails `nix flake check`
+  while the copy and the pin disagree. Its style guide, stage 2 design, and tests live in
+  backchannel. Breaks: `python3 prototypes/agent-log/agent_log.py` no longer exists (use
+  `just agent-log` or `python3 vendor/backchannel/agent_log.py`); `nix flake check` now
+  fetches backchannel from GitHub.
 - **The agent log reads this repository's conventions from `.agent-log.toml` (T16):** the
   archive path, the words that force the strict grammar, and the hint after a git-identity
   rejection moved out of `prototypes/agent-log/agent_log.py`, which now holds only generic

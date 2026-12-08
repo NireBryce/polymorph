@@ -35,13 +35,17 @@ reference-check:
 self-check:
     python3 scripts/self_check.py
 
-# Add, read, archive, prune, flag or resolve agent-log entries (prototypes/agent-log/style-guide.md); try `just agent-log read`
+# Add, read, archive, prune, flag or resolve agent-log entries (vendor/backchannel; style guide in NireBryce/backchannel); try `just agent-log read`
 agent-log *args:
-    python3 prototypes/agent-log/agent_log.py "$@"
+    python3 vendor/backchannel/agent_log.py "$@"
 
 # Re-run the agent log's rules over the committed archive; fails on a bad line or an unresolved flag
 agent-log-check:
-    python3 prototypes/agent-log/agent_log.py check
+    python3 vendor/backchannel/agent_log.py check
+
+# Copy the agent log from the backchannel commit flake.lock pins into vendor/backchannel (--check: compare only); after nix flake update backchannel
+vendor-backchannel *args:
+    python3 scripts/vendor_backchannel.py "$@"
 
 # Everything CI runs. Without just: python3 scripts/run_recipe.py preflight
 preflight: test docs lint check self-check agent-log-check
