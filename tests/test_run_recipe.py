@@ -31,6 +31,17 @@ class RealJustfileTests(unittest.TestCase):
         self.assertEqual(recipes["ship-land"].params, ["pr", "*args"])
         self.assertTrue(recipes["test"].description)
 
+    def test_no_recipe_pastes_an_argument_into_its_command_text(self):
+        # just pastes {{PARAM}} into the command unquoted, so the shell would read an
+        # argument's quotes and $(...) before the tool sees it; "$@" hands it over as one word
+        text = (ROOT / "justfile").read_text()
+        self.assertTrue(text.startswith("set positional-arguments\n"), text[:60])
+        for recipe in runner.parse_justfile(text).values():
+            for line in recipe.lines:
+                self.assertNotIn("{{", line, recipe.name)
+            if recipe.params:
+                self.assertTrue(any('"$@"' in line for line in recipe.lines), recipe.name)
+
     def test_listing_names_every_recipe_but_default(self):
         stdout = io.StringIO()
         with contextlib.redirect_stdout(stdout):
@@ -53,11 +64,11 @@ class ParseTests(unittest.TestCase):
         self.assertIn(fragment, str(caught.exception))
 
     def test_description_params_and_deps(self):
-        recipes = runner.parse_justfile("# say it\nhello who *rest: a\n    echo {{who}} {{rest}}\n\na:\n    true\n")
+        recipes = runner.parse_justfile('set positional-arguments\n\n# say it\nhello who *rest: a\n    echo "$@"\n\na:\n    true\n')
         self.assertEqual(recipes["hello"].description, "say it")
         self.assertEqual(recipes["hello"].params, ["who", "*rest"])
         self.assertEqual(recipes["hello"].deps, ["a"])
-        self.assertEqual(recipes["hello"].lines, ["echo {{who}} {{rest}}"])
+        self.assertEqual(recipes["hello"].lines, ['echo "$@"'])
 
     def test_a_blank_line_ends_a_description(self):
         recipes = runner.parse_justfile("# about the file\n\nhello:\n    true\n")
@@ -70,9 +81,17 @@ class ParseTests(unittest.TestCase):
         self.refused("set shell := ['bash', '-c']\n", "not a recipe header")
         self.refused('name := "x"\n', "not a recipe header")
 
-    def test_expression_or_unknown_name_in_braces_is_refused(self):
-        self.refused("x a:\n    echo {{b}}\n", "not a parameter")
-        self.refused("x a:\n    echo {{a + 'y'}}\n", "not a parameter")
+    def test_positional_arguments_is_the_one_setting_and_comes_first(self):
+        self.assertEqual(runner.parse_justfile("set positional-arguments\nx:\n    true\n")["x"].lines, ["true"])
+        self.refused("x:\n    true\n\nset positional-arguments\n", "first line")
+
+    def test_any_placeholder_is_refused(self):
+        # just pastes {{a}} unquoted; even a declared parameter is refused
+        self.refused("set positional-arguments\nx a:\n    echo {{a}}\n", '"$@"')
+        self.refused("set positional-arguments\nx a:\n    echo {{b}}\n", '"$@"')
+
+    def test_parameters_without_the_setting_are_refused(self):
+        self.refused('x a:\n    echo "$1"\n', "positional-arguments")
 
     def test_unknown_dependency_is_refused(self):
         self.refused("x: y\n    true\n", "unknown recipe 'y'")
@@ -87,22 +106,20 @@ class ParseTests(unittest.TestCase):
         self.refused("x *a b:\n    true\n", "variadic")
 
 
-class BindTests(unittest.TestCase):
+class ArgumentCountTests(unittest.TestCase):
     recipe = runner.Recipe("ship-land", ["pr", "*args"], [])
 
-    def test_variadic_arguments_are_shell_quoted(self):
-        bound = runner.bind_arguments(self.recipe, ["12", "--allow-base", "two words"])
-        self.assertEqual(bound, {"pr": "12", "args": "--allow-base 'two words'"})
-        self.assertEqual(runner.render_line("ship {{pr}} {{ args }}", bound), "ship 12 --allow-base 'two words'")
+    def test_enough_arguments_pass(self):
+        runner.check_argument_count(self.recipe, ["12", "--allow-base", "two words"])
 
     def test_missing_required_argument_is_a_usage_error(self):
         with self.assertRaises(runner.JustfileError) as caught:
-            runner.bind_arguments(self.recipe, [])
+            runner.check_argument_count(self.recipe, [])
         self.assertIn("usage: run_recipe.py ship-land PR [ARGS ...]", str(caught.exception))
 
     def test_extra_argument_without_a_variadic_is_a_usage_error(self):
         with self.assertRaises(runner.JustfileError):
-            runner.bind_arguments(runner.Recipe("test", [], []), ["extra"])
+            runner.check_argument_count(runner.Recipe("test", [], []), ["extra"])
 
 
 class RunTests(unittest.TestCase):
@@ -145,10 +162,20 @@ class RunTests(unittest.TestCase):
         self.assertIn("true loud", stderr)
         self.assertNotIn("quiet", stderr)
 
-    def test_arguments_reach_the_line_quoted(self):
-        rc, _ = self.run_recipes(f"x *args:\n    {append_line(self.log, '{{args}}')}\n", "x", ["one;touch-nothing"])
+    def test_arguments_reach_the_command_unchanged(self):
+        text = f'set positional-arguments\nx *args:\n    {append_line(self.log, chr(34) + "$1" + chr(34))}\n'
+        for argument in ("one;touch-nothing", "an apostrophe's", "$(echo EXPANDED)", "`echo EXPANDED`"):
+            self.log.unlink(missing_ok=True)
+            rc, _ = self.run_recipes(text, "x", [argument])
+            self.assertEqual(rc, 0, argument)
+            self.assertEqual(self.log.read_text(), argument + "\n")
+
+    def test_a_dependency_gets_no_arguments(self):
+        text = (f'set positional-arguments\nx *args: y\n    true\n\n'
+                f'y:\n    {append_line(self.log, chr(34) + "[$#]" + chr(34))}\n')
+        rc, _ = self.run_recipes(text, "x", ["one", "two"])
         self.assertEqual(rc, 0)
-        self.assertEqual(self.ran(), ["one;touch-nothing"])
+        self.assertEqual(self.ran(), ["[0]"])
 
 
 if __name__ == "__main__":

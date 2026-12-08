@@ -51,6 +51,19 @@ use; each entry that does says what breaks.
   `python3 scripts/run_recipe.py preflight` runs what CI runs. It reads the justfile and
   refuses syntax beyond the subset the file uses; `self-check`'s inline script moved to
   `scripts/self_check.py` so every recipe is in that subset.
+- **`ci-wait` waits for the pushed head (issue 112):** right after a push GitHub can still
+  report the previous commit as the PR head, and `ci-wait` exited 0 on that commit's green
+  run. It now compares the PR head with the branch's tip on `origin` (`git ls-remote`) on
+  every poll, or with `--expect-sha SHA`, and judges nothing while they differ. Breaks:
+  `ci-wait` and `ship-land` exit 2 when `git ls-remote origin` cannot be read, and a PR
+  head that never catches up times out instead of passing.
+- **Recipe arguments reach the tool unchanged:** the justfile pasted `{{args}}` into the
+  command unquoted, so the shell read an argument's quotes and `$(...)` first: an
+  apostrophe in a `just agent-log` entry broke the call, and a single-quoted `$(...)`
+  ran before the agent log's rule against it could see it. The justfile now starts with
+  `set positional-arguments` and passes `"$@"`; `scripts/run_recipe.py` does the same and
+  refuses any `{{ }}` in a recipe body. Breaks: a justfile recipe written with
+  `{{PARAM}}` is refused by `run_recipe.py` and by `tests/test_run_recipe.py`.
 
 - **Maintainer commands moved under `manage` (breaking):** `polymorph generate`, `check`,
   `validate`, and `conformance` are now `polymorph manage generate`, `manage check`, `manage

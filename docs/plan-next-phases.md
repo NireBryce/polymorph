@@ -82,6 +82,7 @@ Fill one row per PR during T4. A rejected entry counts only if the rule fired on
 |---|---|---|---|---|---|
 | #115 (T3) | machine A | 3 (claim, decision, done) | 0 | 0 | none |
 | #116 (T7) | machine A | 8 (claim, 2 release, 3 gotcha, decision, done) | 0 by a rule; 1 entry broke the `just` recipe's shell quoting | 0 | a claim stayed open after `ship-land` removed its worktree; a release naming another worktree's claim closed nothing; an apostrophe broke the recipe |
+| #117 (recipe quoting) | machine A | 4 (claim, decision, done, release) | 0 | 0 | none new; the bug fixed here was a #116 gotcha, reproduced in a scratch log directory |
 
 Token cost to compare against: the estimate before the trial is 3,500 to 5,500 tokens per session, mostly input (reads at session start and before editing a shared path, 6 to 10 writes).
 
