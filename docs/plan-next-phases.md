@@ -6,19 +6,16 @@ This page is written to be worked from without the conversation that produced it
 
 ## Decisions so far
 
+The agent log's own decisions (archive contents, cross-machine sharing, forks, the order against the refactor, the trial exit's reasons) are in backchannel's [history](https://github.com/NireBryce/backchannel/blob/main/history.md). This table keeps what is about polymorph.
+
 | Date | Decision | By |
 |---|---|---|
-| 2026-11-10 | The agent log archive keeps `decision`, `gotcha`, `abandon`, and `sops` entries and drops `done` (`git log` has it). | user |
-| 2026-11-10 | Agents run on more than one machine, so cross-machine sharing (stage 2) stays on the plan. | user |
-| 2026-11-10 | Order: cleanup, then the log trial with the read-only work beside it, then stage 2 ahead of the transliteration refactor. Reasoning in [Order](#order). | agent proposed, user agreed |
-| 2026-11-10 | Forks are out of the agent flow: skill `ship` pushes `feat/...` branches to `origin`, and `just ship-land` refuses a PR whose head is in another repository. Stage 2 pushing refs to the upstream repository is inside that flow; fork contributors stay out of scope (they cannot push upstream refs). | read from the skills and `scripts/ship_land.py` |
-| 2026-11-10 | "Say what happened, not what to do" in log entries is a convention, not a rule the script enforces. | recorded in the [style guide](https://github.com/NireBryce/backchannel/blob/main/style-guide.md) |
 | 2026-12-08 | The agent log's repository is `NireBryce/backchannel` (public, secret scanning and push protection on). | user |
 | 2026-12-08 | polymorph gets the tool as a vendored copy pinned by a nix flake input: `just vendor-backchannel` copies the locked commit into `vendor/backchannel/`, and a flake check fails when the copy drifts. Running it needs only `python3`; updating and checking need nix. | user asked for nix, agent proposed vendoring through it |
 | 2026-12-08 | Secret scanning and push protection turned on for `NireBryce/polymorph`; both were off. | user |
-| 2026-12-08 | Stage 2 (T8 to T10) moves to backchannel's issues (#1 to #3): it changes only that repository's code; polymorph takes it through the vendored copy. | user |
+| 2026-12-08 | Stage 2 (T8 to T10) moves to backchannel's issues (#1 to #3), and the log's history (trial notes, its decisions, what the trial could break) to its [history.md](https://github.com/NireBryce/backchannel/blob/main/history.md): both are about that repository's code; polymorph takes new versions through the vendored copy. Building stage 2 there does not wait on the log being turned back on here. | user |
 | 2026-12-08 | The [artifact kinds proposal](proposal-artifact-kinds.md) (T13) is accepted in full; built as T15a to T15e. Names (T14): kind, treatment, transform. | user |
-| 2026-12-08 | T5: keep the agent log, deactivated. Sessions stop reading, claiming, writing, and archiving it; the tool, the vendored copy, the skill, and the archive check stay. Reasons: day-to-day cost was small (about 2,000 to 3,500 tokens per PR) but the trial never tested its main purpose, claims between concurrent agents, and its two open claim bugs cost cleanups. To turn it back on, revert the PR that recorded this. Stage 2 (T8 to T10) waits for that. | user |
+| 2026-12-08 | T5: keep the agent log, deactivated. Sessions stop reading, claiming, writing, and archiving it; the tool, the vendored copy, the skill, and the archive check stay. Reasons in backchannel's [history](https://github.com/NireBryce/backchannel/blob/main/history.md). To turn it back on, revert the PR that recorded this. | user |
 | 2026-12-08 | #111: the agent log becomes a composable tool in its own repository (option 2). polymorph keeps only its skill and `AGENTS.md` rows; stage 2 is built in the new repository, after extraction, so no push code sits in polymorph's trust model. | user |
 
 Open, waiting on the user: nothing.
@@ -39,10 +36,8 @@ Open GitHub items: #108 (split transliteration by artifact kind), #105 (a harnes
 1. Merge the two small text PRs (T1, T2).
 2. In parallel, all cheap or read-only: the log trial (T4), the skills-versus-scripts audit (T11), the survey of what each artifact kind does today (T12), the stage 2 design on paper (done, in [stage-2.md](https://github.com/NireBryce/backchannel/blob/main/stage-2.md)), and the secret-scanning test (T6).
 3. #111 is decided (T7): the log becomes its own tool. Extract it first (T16, then T17) so the push code never sits in polymorph's trust model.
-4. Stage 2 (T8 to T10) is tracked in the agent log's own repository, as [backchannel#1 to #3](https://github.com/NireBryce/backchannel/issues), and built there only if the log is turned back on (T5 deactivated it). polymorph takes the result by `just vendor-backchannel`.
+4. Stage 2 (T8 to T10) is tracked in the agent log's own repository, as [backchannel#1 to #3](https://github.com/NireBryce/backchannel/issues), and built there when the user chooses; it does not wait on the log being turned back on here. polymorph takes a new version only by `just vendor-backchannel`, so review what changed before refreshing: `just agent-log-check` in `just preflight` runs the vendored code.
 5. Then the transliteration proposal (T13, T14); build it only after the user accepts the proposal (T15).
-
-Why stage 2 before the refactor: the single-clone log helps agents on one machine, and on separate machines work is seen only through archives in merged PRs, so a conflict shows up at PR time. Stage 2 is the coordination feature; the refactor has no deadline.
 
 ## Task list
 
@@ -53,11 +48,11 @@ State is `open`, `blocked`, `in progress`, or `done`. Change a task's state in t
 | T1 | Merge #113 (lessons, and two skill lines that carry them) | CI green | merged | done |
 | T2 | Merge this plan's PR | CI green | merged | done |
 | T3 | Fix `ci-wait` so it cannot pass for a stale head (#112): take the expected sha (a flag, or the PR branch's remote tip) and keep polling while the PR head differs | none | a stub-`gh` test returns the old head first and the new head second, and exit 0 happens only for the new one; the `ship` skill's compare-the-sha line is removed or kept as a backstop | done (kept as a backstop) |
-| T4 | Run the agent log as the standard way of working for about five PRs, on every machine in use. Log each surprise as a `gotcha`. Fill the [trial notes](#trial-notes) table after each PR | T1 | five rows in the table | done |
+| T4 | Run the agent log as the standard way of working for about five PRs, on every machine in use. Log each surprise as a `gotcha`. Fill the trial notes table after each PR | T1 | five rows in the table (now in backchannel's [history](https://github.com/NireBryce/backchannel/blob/main/history.md#the-trial)) | done |
 | T5 | Trial exit decision: keep, trim (name the kind or rule), or remove (the style guide's "Undoing this") | T4 | the decision and its reasons are recorded under Decisions | done (keep, deactivated) |
 | T6 | Test whether GitHub's secret scanning looks at custom refs: in a throwaway repository (public: secret scanning is not offered on a private personal repository without a paid add-on), push a ref holding a runtime-built, token-shaped fake, and see whether GitHub flags it; delete the repository after | the user's yes | the result is written under "Unverified" in [stage-2.md](https://github.com/NireBryce/backchannel/blob/main/stage-2.md) | done (push protection refuses custom refs; scanning after a push untested); the throwaway repository is the user's to delete |
 | T7 | Decide #111: polymorph module or composable tool (or stays here) | T4 under way | the decision is recorded on #111 and under Decisions | done (composable tool) |
-| T8 | Stage 2, step 1, in the agent log's own repository: `sync --dry-run`. Per-agent refs under `refs/agent-log/`, entries as commits with fixed metadata, the rules run over every commit that would be pushed; nothing is pushed | the log turned back on (T5), T6, T17 | tests, including a planted violation that refuses the whole run | moved: [NireBryce/backchannel#1](https://github.com/NireBryce/backchannel/issues/1) |
+| T8 | Stage 2, step 1, in the agent log's own repository: `sync --dry-run`. Per-agent refs under `refs/agent-log/`, entries as commits with fixed metadata, the rules run over every commit that would be pushed; nothing is pushed | T6, T17 | tests, including a planted violation that refuses the whole run | moved: [NireBryce/backchannel#1](https://github.com/NireBryce/backchannel/issues/1) |
 | T9 | Stage 2, step 2: push the agent's own ref and fetch everyone's; first `sync` of a session asks the user; a `pre-push` hook refuses `refs/agent-log/*` unless the script pushes | T8 | tests against a local bare remote; one hand-run against a throwaway repository | moved: [NireBryce/backchannel#2](https://github.com/NireBryce/backchannel/issues/2) |
 | T10 | Stage 2, step 3: claims through `sync`, with the overlap report and the back-off rule | T9 | two clones claim the same path within one fetch window and both see the overlap | moved: [NireBryce/backchannel#3](https://github.com/NireBryce/backchannel/issues/3) |
 | T11 | D0, the skills-versus-scripts audit: every skill, every step, a verdict (script, keep as skill, ask the user), and the recipe each script row would need | none | the table is in this repository and the "script" rows are filed or done | postponed by the user (2026-12-08) |
@@ -83,20 +78,6 @@ State is `open`, `blocked`, `in progress`, or `done`. Change a task's state in t
 
 The agent log is deactivated (T5); do not use it unless the user turns it back on.
 
-## Trial notes
-
-Fill one row per PR during T4. A rejected entry counts only if the rule fired on an ordinary sentence.
-
-| PR | Machine | Entries written | Rejections | Of those, false positives | Surprises (as gotcha entries) |
-|---|---|---|---|---|---|
-| #115 (T3) | machine A | 3 (claim, decision, done) | 0 | 0 | none |
-| #116 (T7) | machine A | 8 (claim, 2 release, 3 gotcha, decision, done) | 0 by a rule; 1 entry broke the `just` recipe's shell quoting | 0 | a claim stayed open after `ship-land` removed its worktree; a release naming another worktree's claim closed nothing; an apostrophe broke the recipe |
-| #117 (recipe quoting) | machine A | 4 (claim, decision, done, release) | 0 | 0 | none new; the bug fixed here was a #116 gotcha, reproduced in a scratch log directory |
-| #118 (T16) | machine A | 4 (claim, decision, done, release) | 0 | 0 | none |
-| #119 (T6) | machine A | 5 (claim, decision, gotcha, done, release) | 1 (the strict-grammar rule, on an ordinary sentence with a sensitive word and a digit) | 1 | none |
-
-Token cost to compare against: the estimate before the trial is 3,500 to 5,500 tokens per session, mostly input (reads at session start and before editing a shared path, 6 to 10 writes).
-
 ## Survey table
 
 For T12. One row per artifact kind; every cell names the file it comes from. Read from `experimental` on 2026-12-08 (after #121); line numbers are as of then. "Not recorded" means no file in the repository says the harness reads it, which the gap report treats as not read.
@@ -119,14 +100,6 @@ Since T15a, the source paths in the "Source in a repo" and "hard-codes" columns 
 - **The source paths are listed twice.** `inventory.py:23-26` and `adopt.py:25-29` each list the same kinds and paths; a new kind needs both, plus a coverage key and `KINDS` (`inventory.py:21`).
 - **Both generate templates are Claude-shaped.** A harness whose config is not Claude-shaped needs a new template in `generate.py` (shipped code, as mapping data is never code); gemini's draft reuses zcode's wrapped shape without a live check.
 
-## Phase B: what the trial could break
-
-A rule with a false positive blocks a ship until the entry is rewritten. The rules are heuristics, so a leak is still possible, and the README says so. Exit by keep, trim, or remove; a removal is a normal outcome.
-
-## Phase C: what stage 2 could break
-
-A pushed line cannot be recalled, so this is the first step that cannot be undone. Fork contributors are left out. GitHub push protection refuses a known secret type on a custom ref as on a branch (T6), only where it is turned on. The full design, and what was deliberately not designed, is in [stage-2.md](https://github.com/NireBryce/backchannel/blob/main/stage-2.md).
-
-## Phase D: what the refactor could break
+## What the refactor could break
 
 `generate.py` and `equip.py` are on the safety path; a wrong mapping can fail open, and a refactor can change what `equip` writes for repositories that use it today. Constraints that stay: mapping content is data, never code; transforms are named built-ins in `src/`; the trust boundaries in [SPEC](SPEC.md) do not widen. Nothing is built until the survey is read and the proposal accepted. If the survey shows no current harness needs a transform for skills or rules, "keep linking" is a valid result.
