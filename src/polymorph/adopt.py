@@ -16,18 +16,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import links as linkmod
+from .kinds import adoptable
 
 STORE = ".polymorph/basecamp"
 
-# (kind, at-rest path, store path). Hook scripts and settings.json are
-# deliberately absent: they stay where the harness reads them.
-CANDIDATES: tuple[tuple[str, str, str], ...] = (
-    ("memory", "AGENTS.md", "AGENTS.md"),
-    ("memory", "CLAUDE.md", "CLAUDE.md"),
-    ("skills", ".agents/skills", "skills"),
-    ("rules", ".claude/rules", "rules/claude"),
-    ("rules", ".agents/rules", "rules/agents"),
-)
+# (kind, at-rest path, store path), from kinds.py. Hook scripts and settings.json
+# have no store path on purpose: they stay where the harness reads them.
+CANDIDATES: tuple[tuple[str, str, str], ...] = tuple(
+    (kind, source.path, source.store) for kind, source in adoptable() if source.store is not None)
 
 
 class AdoptError(ValueError):

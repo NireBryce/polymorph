@@ -12,9 +12,10 @@ from dataclasses import replace
 
 from .canon import NON_TOOL_EVENTS, Canon, Hook
 from .hook_reads import HOOK_READS_FILE, HookReadsError, load_hook_reads
+from .kinds import only_source
 
-HOOKS_DIR = ".agents/hooks"
-SETTINGS = ".agents/settings.json"
+HOOKS_DIR = only_source("hooks")         # ".agents/hooks": the trust root for hook scripts
+SETTINGS = only_source("settings")       # ".agents/settings.json"
 
 EVENT_MAP = {
     "SessionStart": "session_start",

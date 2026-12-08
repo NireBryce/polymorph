@@ -16,12 +16,11 @@ This page is written to be worked from without the conversation that produced it
 | 2026-12-08 | The agent log's repository is `NireBryce/backchannel` (public, secret scanning and push protection on). | user |
 | 2026-12-08 | polymorph gets the tool as a vendored copy pinned by a nix flake input: `just vendor-backchannel` copies the locked commit into `vendor/backchannel/`, and a flake check fails when the copy drifts. Running it needs only `python3`; updating and checking need nix. | user asked for nix, agent proposed vendoring through it |
 | 2026-12-08 | Secret scanning and push protection turned on for `NireBryce/polymorph`; both were off. | user |
+| 2026-12-08 | The [artifact kinds proposal](proposal-artifact-kinds.md) (T13) is accepted in full; built as T15a to T15e. Names (T14): kind, treatment, transform. | user |
 | 2026-12-08 | T5: keep the agent log, deactivated. Sessions stop reading, claiming, writing, and archiving it; the tool, the vendored copy, the skill, and the archive check stay. Reasons: day-to-day cost was small (about 2,000 to 3,500 tokens per PR) but the trial never tested its main purpose, claims between concurrent agents, and its two open claim bugs cost cleanups. To turn it back on, revert the PR that recorded this. Stage 2 (T8 to T10) waits for that. | user |
 | 2026-12-08 | #111: the agent log becomes a composable tool in its own repository (option 2). polymorph keeps only its skill and `AGENTS.md` rows; stage 2 is built in the new repository, after extraction, so no push code sits in polymorph's trust model. | user |
 
-Open, waiting on the user:
-
-- Accept or reject the [artifact kinds proposal](proposal-artifact-kinds.md) (T13): all of it, steps a and b only, or none.
+Open, waiting on the user: nothing.
 
 ## Where things stand
 
@@ -62,9 +61,14 @@ State is `open`, `blocked`, `in progress`, or `done`. Change a task's state in t
 | T10 | Stage 2, step 3: claims through `sync`, with the overlap report and the back-off rule | T9 | two clones claim the same path within one fetch window and both see the overlap | blocked |
 | T11 | D0, the skills-versus-scripts audit: every skill, every step, a verdict (script, keep as skill, ask the user), and the recipe each script row would need | none | the table is in this repository and the "script" rows are filed or done | postponed by the user (2026-12-08) |
 | T12 | D1, the survey: fill the [survey table](#survey-table) from the code and the three shipped mappings; read-only | none | the table is filled with the file and line each row comes from | done |
-| T13 | D2, the proposal for composable transliteration: what a kind declares, how kinds compose in `equip`, how a transform is expressed, what #105 and #76 are assumed to be | T12 | a proposal page the user accepts or rejects | in progress: [proposal](proposal-artifact-kinds.md) written, waiting on the user |
-| T14 | D3, the name check against [Vocabulary](vocabulary.md) (skill `name-a-thing`) | T13 | the name and the rejected names are recorded in `docs/vocabulary.md` | blocked |
-| T15 | D4, build the accepted proposal one kind at a time, each behind a test on a case the kind should catch | T13 accepted, T14 | one task per kind, added here when accepted | blocked |
+| T13 | D2, the proposal for composable transliteration: what a kind declares, how kinds compose in `equip`, how a transform is expressed, what #105 and #76 are assumed to be | T12 | a proposal page the user accepts or rejects | done (accepted in full) |
+| T14 | D3, the name check against [Vocabulary](vocabulary.md) (skill `name-a-thing`) | T13 | the name and the rejected names are recorded in `docs/vocabulary.md` | done: kind, treatment, transform |
+| T15 | D4, build the accepted proposal one kind at a time, each behind a test on a case the kind should catch | T13 accepted, T14 | one task per kind, added here when accepted | split into T15a to T15e below |
+| T15a | The list of kinds, `KINDS` in `src/polymorph/kinds.py`, read by `inventory`, `adopt`, and `equip` instead of their own lists | T14 | the gap report, `adopt --dry-run`, and `equip --dry-run` give byte-identical output on a fixture repository with every kind | done: output byte-identical before and after on a scratch repository with every kind (ran the CLI); `tests/test_kinds.py` pins the paths and the adopt order |
+| T15b | Remove `context_file` and `skills_dir` from the mapping schema (#123), with the docs examples and `coverage/zcode.toml`'s basis (skill `change-the-schema`) | T15a | validation refuses the fields; the shipped mappings validate without them | open |
+| T15c | `equip --kinds A,B` runs a subset of kinds | T15a | a run with `--kinds skills` writes no hook config and reports only skill gaps | open |
+| T15d | A gemini coverage table | T15b, a recorded basis for what Gemini CLI reads | `equip gemini` links `GEMINI.md`; a gap report fixture for gemini | blocked |
+| T15e | The transform hook | a harness that needs changed content | built with that case | blocked |
 | T16 | Make the agent log extractable here: this repository's conventions (the archive path, the forbidden words, the vocabulary that forces the strict grammar) move from code into flags or a small config file, and nothing in `agent_log.py` names polymorph | T7 | `tests/test_agent_log.py` passes with a config that names another archive path and word list; `grep` finds no polymorph-specific value in the code | done |
 | T17 | Move the agent log into its own repository. The user creates and names the repository (skill `name-a-thing` for the name); polymorph keeps the skill, the `AGENTS.md` rows, and the `just` recipes, which call a vendored copy or an installed one, chosen with the user (no runtime or test dependency either way) | T16, the user | the prototype directory is gone from polymorph, every row in the agent log README's "Skills and files that reference it" table is updated, and `just preflight` passes | done (a nix flake input pins backchannel; `vendor/backchannel/` is checked against it) |
 
@@ -95,6 +99,8 @@ Token cost to compare against: the estimate before the trial is 3,500 to 5,500 t
 ## Survey table
 
 For T12. One row per artifact kind; every cell names the file it comes from. Read from `experimental` on 2026-12-08 (after #121); line numbers are as of then. "Not recorded" means no file in the repository says the harness reads it, which the gap report treats as not read.
+
+Since T15a, the source paths in the "Source in a repo" and "hard-codes" columns live in one place, `KINDS` in `src/polymorph/kinds.py`; `inventory.py`, `adopt.py`, `reader_claude.py`, and `equip.py` read them from there. The line numbers below are the survey's, not today's.
 
 | Kind | Source in a repo | What claude reads | What zcode reads | What gemini reads | What the code does today (translate, link, report) | Where `equip` or `generate` hard-codes this kind |
 |---|---|---|---|---|---|---|

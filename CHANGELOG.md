@@ -8,6 +8,12 @@ changed and, from the first release that has users, how it breaks them.
 Changes since 0.0.1.dev0, including fixes from a review of it. Several break existing
 use; each entry that does says what breaks.
 
+- **One list of kinds:** the paths polymorph reads and moves (settings, hooks, skills,
+  rules, memory files, the `.claude` directory) now come from `KINDS` in
+  `src/polymorph/kinds.py` instead of separate constants in `inventory.py`, `adopt.py`,
+  and `reader_claude.py`. No output changes; `SKILLS_SOURCE`, `RULES_SOURCES`,
+  `MEMORY_FILES`, and `CLAUDE_DIR` are gone from `inventory.py` (breaks only code that
+  imported them).
 - **The adapter fails closed (breaking):** a fault (bad payload, crashing or timed-out
   hook, unreadable or invalid mapping, usage error) used to let the call proceed with a
   `NOT checked` message. It now blocks the call with `BLOCKED because the guard hook could

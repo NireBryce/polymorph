@@ -18,6 +18,7 @@ from pathlib import Path
 from . import links as linkmod
 from .generate import generate
 from .inventory import Coverage, Gap, load_coverage, read_inventory
+from .reader_claude import SETTINGS
 from .links import Link
 
 MANIFEST = ".polymorph/basecamp/loadout.toml"
@@ -156,7 +157,7 @@ def equip(repo: str | Path = ".", harness: str = "", dry_run: bool = False,
                 mapping = load_mapping(harness, repo)
                 mapping_source = Path(mapping.source)
                 new_artifact = Artifact(harness=harness, path=target_result.path, hash=_sha256(dest),
-                                        source=f"generated from .agents/settings.json via mapping {harness}",
+                                        source=f"generated from {SETTINGS} via mapping {harness}",
                                         mapping_path=str(mapping_source), mapping_hash=_sha256(mapping_source))
                 # every harness's entries stay; this run replaces only its own artifact's
                 kept = [artifact for artifact in manifest_entries(repo)
