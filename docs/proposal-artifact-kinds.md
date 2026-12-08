@@ -1,6 +1,6 @@
 # Proposal: artifact kinds as composable pieces
 
-_Status: proposal, 2026-12-08, waiting on the user to accept or reject it (task T13 in [the plan](plan-next-phases.md)). Nothing here is built. polymorph is experimental and unvetted ([Limits](limits.md)). Answers #108; assumes what is said below about #105 and #76. The working names here ("kind table", "treatment") are placeholders until T14 names them ([Vocabulary](vocabulary.md), skill `name-a-thing`)._
+_Status: accepted, 2026-12-08 (task T13 in [the plan](plan-next-phases.md)); being built as T15a to T15e. Nothing here is built. polymorph is experimental and unvetted ([Limits](limits.md)). Answers #108; assumes what is said below about #105 and #76. Accepted by the user in full on 2026-12-08; the names are settled in [Vocabulary](vocabulary.md) (T14): **kind**, **treatment**, **transform**, and the list of kinds is `KINDS` in `src/polymorph/kinds.py`._
 
 ## The question
 
@@ -20,7 +20,7 @@ So the split #108 describes ("hooks go through mappings, everything else through
 
 ## Proposal
 
-**1. One kind table, in code.** A single table in `src/` lists every kind once: its name, its source paths in a repository, its path in the basecamp store, and its treatment (`transliterate`, `link`, or `report`). `inventory.py`, `adopt.py`, and `equip.py` read it instead of their own lists. It is code, not data, because adding a kind changes what polymorph reads and moves in a repository, which is a trust decision ([SPEC](SPEC.md), "Trust"), the same reason templates are code.
+**1. One list of kinds, in code.** A single table, `KINDS` in `src/polymorph/kinds.py`, lists every kind once: its name, its source paths in a repository, its path in the basecamp store, and its treatment (`transliterate`, `link`, or `report`). `inventory.py`, `adopt.py`, and `equip.py` read it instead of their own lists. It is code, not data, because adding a kind changes what polymorph reads and moves in a repository, which is a trust decision ([SPEC](SPEC.md), "Trust"), the same reason templates are code.
 
 **2. One place says what a harness reads.** For `link` and `report` kinds that place is the coverage table; the mapping keeps only what hook translation needs. `context_file` and `skills_dir` leave the mapping schema (#123, its first option), through skill `change-the-schema`. Gemini gets a coverage table once a harness report or its documentation records what it reads, the standard the existing tables use.
 
@@ -30,8 +30,8 @@ So the split #108 describes ("hooks go through mappings, everything else through
 
 ## What this assumes about #105 and #76
 
-- **#105 (a harness-neutral canonical format):** not needed for this. The kind table holds kinds and paths; the Claude-shaped canon stays the source for the `transliterate` kinds (settings and hooks). A neutral canon, if it comes, replaces the reader for those two kinds and leaves the table alone.
-- **#76 (extracting skills and scripts across repositories):** out of scope. Moving tooling between repositories is not a kind. The kind table makes "what a repository provides" listable in one place, which #76 could read, and that is all this assumes.
+- **#105 (a harness-neutral canonical format):** not needed for this. The list of kinds holds kinds and paths; the Claude-shaped canon stays the source for the `transliterate` kinds (settings and hooks). A neutral canon, if it comes, replaces the reader for those two kinds and leaves the table alone.
+- **#76 (extracting skills and scripts across repositories):** out of scope. Moving tooling between repositories is not a kind. The list of kinds makes "what a repository provides" listable in one place, which #76 could read, and that is all this assumes.
 
 ## Build order, if accepted
 
@@ -39,7 +39,7 @@ One task each in the plan (T15); each lands with a test on a case it should catc
 
 | Step | Change | Behaviour change | Test |
 |---|---|---|---|
-| a | The kind table; `inventory`, `adopt`, and `equip` read it | none | the gap report, `adopt --dry-run`, and `equip --dry-run` give the same output as before on the fixture repo with every kind |
+| a | The list of kinds; `inventory`, `adopt`, and `equip` read it | none | the gap report, `adopt --dry-run`, and `equip --dry-run` give the same output as before on the fixture repo with every kind |
 | b | Remove `context_file` and `skills_dir` (#123) | breaking: a repository-local mapping that sets them fails validation | validation refuses the fields; the shipped mappings validate without them |
 | c | `equip --kinds` | new option; default unchanged | a run with `--kinds skills` writes no hook config and reports only skill gaps |
 | d | A gemini coverage table | `equip gemini` links `GEMINI.md` and reports skills and rules | only after its basis is recorded; the gap report fixture for gemini |
@@ -60,6 +60,6 @@ The smallest useful acceptance is steps a and b: they remove the duplication and
 - **Transforms declared as data** (templates or expressions in a mapping): mapping content is data, never code (`AGENTS.md`).
 - **Building the transform hook now:** no harness needs it, so it would be untested against a real case.
 
-## For the user
+## Decision
 
-Accept all of it, accept steps a and b only, or reject. If accepted, T14 names the kind table and the treatment words before step a.
+Accepted in full by the user on 2026-12-08. The names were settled in T14 ([Vocabulary](vocabulary.md)); the steps are tasks T15a to T15e in [the plan](plan-next-phases.md).

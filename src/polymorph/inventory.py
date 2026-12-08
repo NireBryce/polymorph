@@ -15,15 +15,12 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from .kinds import DIR, DISCOVER_AND_REPORT, kind_named
 from .resources import COVERAGE_DIR
 
 REPO_DIR = ".polymorph/basecamp/coverage"
-KINDS = ("skills", "rules", "memory", "claude_dir")
+KINDS = DISCOVER_AND_REPORT   # the discover-and-report kinds, in gap-report order (kinds.py)
 CAP_KEYS = KINDS
-SKILLS_SOURCE = ".agents/skills"
-RULES_SOURCES = (".claude/rules", ".agents/rules")
-MEMORY_FILES = ("AGENTS.md", "CLAUDE.md")
-CLAUDE_DIR = ".claude"
 
 
 class InventoryError(ValueError):
@@ -126,16 +123,16 @@ def read_inventory(repo: str | Path = ".") -> Inventory:
     """
     repo = Path(repo)
 
-    def items(kind: str, entries: list[Path]) -> tuple[Item, ...]:
-        return tuple(_item(repo, kind, entry) for entry in entries)
+    def entries(kind: str) -> list[Path]:
+        found: list[Path] = []
+        for source in kind_named(kind).sources:
+            if source.shape == DIR:
+                found += _children(repo, source.path)
+            elif (repo / source.path).is_symlink() or (repo / source.path).is_file():
+                found.append(repo / source.path)
+        return found
 
-    return Inventory(
-        skills=items("skills", _children(repo, SKILLS_SOURCE)),
-        rules=items("rules", sum((_children(repo, rules_source) for rules_source in RULES_SOURCES), [])),
-        memory=items("memory", [repo / filename for filename in MEMORY_FILES
-                                if (repo / filename).is_symlink() or (repo / filename).is_file()]),
-        claude_dir=items("claude_dir", _children(repo, CLAUDE_DIR)),
-    )
+    return Inventory(**{kind: tuple(_item(repo, kind, entry) for entry in entries(kind)) for kind in KINDS})
 
 
 def _path_ok(value: str) -> bool:
