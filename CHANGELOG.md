@@ -57,6 +57,10 @@ use; each entry that does says what breaks.
   every poll, or with `--expect-sha SHA`, and judges nothing while they differ. Breaks:
   `ci-wait` and `ship-land` exit 2 when `git ls-remote origin` cannot be read, and a PR
   head that never catches up times out instead of passing.
+- **The agent log is deactivated (T5):** `AGENTS.md` no longer tells sessions to log, and
+  skills `use-a-worktree` and `ship` drop their read, claim, abandon, and archive steps.
+  The tool, the vendored copy, skill `agent-log`, and `just agent-log-check` in
+  `preflight` stay. Reverting the change turns it back on.
 - **The agent log moved to its own repository, NireBryce/backchannel (T17, #111):**
   `prototypes/agent-log/` and `tests/test_agent_log.py` are gone; the tool runs from
   `vendor/backchannel/agent_log.py`, a copy of the commit `flake.lock` pins (new flake input

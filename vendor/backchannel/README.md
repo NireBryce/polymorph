@@ -13,7 +13,7 @@ and commit `flake.lock` and this directory together. `nix flake check` (in
 `just check` and CI) fails while the copy and the pin disagree
 (`checks.backchannel-vendored` in `flake.nix`). Running the tool needs only
 `python3`: `just agent-log ARGS` or `python3 vendor/backchannel/agent_log.py ARGS`.
-This repository's conventions for it are in `.agent-log.toml`; the procedure is
+Deactivated since 2026-12-08 (`docs/plan-next-phases.md`, T5): sessions do not use it until the user turns it back on. This repository's conventions for it are in `.agent-log.toml`; the procedure is
 skill `agent-log`; the style guide is backchannel's `style-guide.md`.
 
 ## Files here that reference the log
@@ -24,11 +24,11 @@ in the same change (skill `docs-sync`):
 | Where | What it says about the log |
 |---|---|
 | skill `agent-log` | the whole procedure: when to read, claim, record, release, abandon and archive |
-| skill `use-a-worktree` | read the log and claim paths on entry; write `abandon` when dropping a worktree |
-| skill `ship` | archive the worktree's entries before the commit, and `git add` the archive file |
+| skill `use-a-worktree` | nothing while the log is deactivated; when active, read the log and claim paths on entry, write `abandon` when dropping a worktree |
+| skill `ship` | nothing while the log is deactivated; when active, archive the worktree's entries before the commit and `git add` the archive file |
 | skill `review` | read archived lines in a diff by eye; whole-repo passes list `wiki/agent-log/flags/` and run `just agent-log check` |
 | skill `docs-sync` | the row naming backchannel as the owner of the line format and guard rules |
-| `.polymorph/basecamp/AGENTS.md` | the "log your work" hard rule, the `just agent-log` command line, the `vendor/backchannel/` and `wiki/` architecture rows, the skills-table row |
+| `.polymorph/basecamp/AGENTS.md` | the "agent log is deactivated" hard rule (when active: "log your work"), the `just agent-log` command line, the `vendor/backchannel/` and `wiki/` architecture rows, the skills-table row |
 | `wiki/patterns.md` | the "shared log of what happened" row |
 | `wiki/agents-lessons-learned.md` | the rows naming backchannel's tests |
 | `justfile` | the `agent-log`, `agent-log-check`, and `vendor-backchannel` recipes, and `agent-log-check` in `preflight` |

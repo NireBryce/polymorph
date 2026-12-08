@@ -16,11 +16,10 @@ This page is written to be worked from without the conversation that produced it
 | 2026-12-08 | The agent log's repository is `NireBryce/backchannel` (public, secret scanning and push protection on). | user |
 | 2026-12-08 | polymorph gets the tool as a vendored copy pinned by a nix flake input: `just vendor-backchannel` copies the locked commit into `vendor/backchannel/`, and a flake check fails when the copy drifts. Running it needs only `python3`; updating and checking need nix. | user asked for nix, agent proposed vendoring through it |
 | 2026-12-08 | Secret scanning and push protection turned on for `NireBryce/polymorph`; both were off. | user |
+| 2026-12-08 | T5: keep the agent log, deactivated. Sessions stop reading, claiming, writing, and archiving it; the tool, the vendored copy, the skill, and the archive check stay. Reasons: day-to-day cost was small (about 2,000 to 3,500 tokens per PR) but the trial never tested its main purpose, claims between concurrent agents, and its two open claim bugs cost cleanups. To turn it back on, revert the PR that recorded this. Stage 2 (T8 to T10) waits for that. | user |
 | 2026-12-08 | #111: the agent log becomes a composable tool in its own repository (option 2). polymorph keeps only its skill and `AGENTS.md` rows; stage 2 is built in the new repository, after extraction, so no push code sits in polymorph's trust model. | user |
 
-Open, waiting on the user:
-
-- The trial exit decision (T5): keep, trim, or remove the agent log; the trial table has five rows.
+Open, waiting on the user: nothing.
 
 ## Where things stand
 
@@ -38,7 +37,7 @@ Open GitHub items: #108 (split transliteration by artifact kind), #105 (a harnes
 1. Merge the two small text PRs (T1, T2).
 2. In parallel, all cheap or read-only: the log trial (T4), the skills-versus-scripts audit (T11), the survey of what each artifact kind does today (T12), the stage 2 design on paper (done, in [stage-2.md](https://github.com/NireBryce/backchannel/blob/main/stage-2.md)), and the secret-scanning test (T6).
 3. #111 is decided (T7): the log becomes its own tool. Extract it first (T16, then T17) so the push code never sits in polymorph's trust model.
-4. Build stage 2 (T8 to T10) in the new repository, only after the trial's exit decision (T5), the scanning-test result (T6), and the move (T17). The first build pushes nothing.
+4. Build stage 2 (T8 to T10) in the new repository, only if the log is turned back on (T5 deactivated it), after the scanning-test result (T6) and the move (T17). The first build pushes nothing.
 5. Then the transliteration proposal (T13, T14); build it only after the user accepts the proposal (T15).
 
 Why stage 2 before the refactor: the single-clone log helps agents on one machine, and on separate machines work is seen only through archives in merged PRs, so a conflict shows up at PR time. Stage 2 is the coordination feature; the refactor has no deadline.
@@ -53,10 +52,10 @@ State is `open`, `blocked`, `in progress`, or `done`. Change a task's state in t
 | T2 | Merge this plan's PR | CI green | merged | done |
 | T3 | Fix `ci-wait` so it cannot pass for a stale head (#112): take the expected sha (a flag, or the PR branch's remote tip) and keep polling while the PR head differs | none | a stub-`gh` test returns the old head first and the new head second, and exit 0 happens only for the new one; the `ship` skill's compare-the-sha line is removed or kept as a backstop | done (kept as a backstop) |
 | T4 | Run the agent log as the standard way of working for about five PRs, on every machine in use. Log each surprise as a `gotcha`. Fill the [trial notes](#trial-notes) table after each PR | T1 | five rows in the table | done |
-| T5 | Trial exit decision: keep, trim (name the kind or rule), or remove (the style guide's "Undoing this") | T4 | the decision and its reasons are recorded under Decisions | open (the user's decision) |
+| T5 | Trial exit decision: keep, trim (name the kind or rule), or remove (the style guide's "Undoing this") | T4 | the decision and its reasons are recorded under Decisions | done (keep, deactivated) |
 | T6 | Test whether GitHub's secret scanning looks at custom refs: in a throwaway repository (public: secret scanning is not offered on a private personal repository without a paid add-on), push a ref holding a runtime-built, token-shaped fake, and see whether GitHub flags it; delete the repository after | the user's yes | the result is written under "Unverified" in [stage-2.md](https://github.com/NireBryce/backchannel/blob/main/stage-2.md) | done (push protection refuses custom refs; scanning after a push untested); the throwaway repository is the user's to delete |
 | T7 | Decide #111: polymorph module or composable tool (or stays here) | T4 under way | the decision is recorded on #111 and under Decisions | done (composable tool) |
-| T8 | Stage 2, step 1, in the agent log's own repository: `sync --dry-run`. Per-agent refs under `refs/agent-log/`, entries as commits with fixed metadata, the rules run over every commit that would be pushed; nothing is pushed | T5, T6, T17 | tests, including a planted violation that refuses the whole run | blocked |
+| T8 | Stage 2, step 1, in the agent log's own repository: `sync --dry-run`. Per-agent refs under `refs/agent-log/`, entries as commits with fixed metadata, the rules run over every commit that would be pushed; nothing is pushed | the log turned back on (T5), T6, T17 | tests, including a planted violation that refuses the whole run | blocked |
 | T9 | Stage 2, step 2: push the agent's own ref and fetch everyone's; first `sync` of a session asks the user; a `pre-push` hook refuses `refs/agent-log/*` unless the script pushes | T8 | tests against a local bare remote; one hand-run against a throwaway repository | blocked |
 | T10 | Stage 2, step 3: claims through `sync`, with the overlap report and the back-off rule | T9 | two clones claim the same path within one fetch window and both see the overlap | blocked |
 | T11 | D0, the skills-versus-scripts audit: every skill, every step, a verdict (script, keep as skill, ask the user), and the recipe each script row would need | none | the table is in this repository and the "script" rows are filed or done | open |
@@ -70,12 +69,12 @@ State is `open`, `blocked`, `in progress`, or `done`. Change a task's state in t
 ## How to pick up a task
 
 1. Read, in order: this page, the [agent log README](https://github.com/NireBryce/backchannel#readme), the open issues named above, and `AGENTS.md`.
-2. Work in your own worktree (skill `use-a-worktree`). Run `just agent-log read`, then claim the paths you will touch.
+2. Work in your own worktree (skill `use-a-worktree`).
 3. Check the task's "Depends on" column. A `blocked` task whose dependencies are `done` becomes `open` in your PR.
 4. Land through skill `ship`. Say which rung you reached (unit tests, ran the CLI, or ran in a live harness).
 5. In the same PR: set the task's state, add a row to Decisions if a decision was made, and fix any doc the change made stale (skill `docs-sync`).
 
-T5 is the user's decision; do not record one without them.
+The agent log is deactivated (T5); do not use it unless the user turns it back on.
 
 ## Trial notes
 

@@ -60,10 +60,11 @@ loadout manager (its role), onboarding run, gap report — is fixed in
   step (it has to read context, it differs case by case, or a script for it
   would be brittle), tell the user and propose the skill instead of choosing
   silently either way, and do not write a script only to satisfy this rule.
-- **Log your work in the agent log** (skill `agent-log`; the tool is vendored from NireBryce/backchannel, see `vendor/backchannel/README.md`):
-  claim paths before editing, a line after each commit or surprise, `abandon`
-  when dropping work, `just agent-log archive` when shipping. Lines say what
-  happened, never what to do, and never carry a value from a secrets store.
+- **The agent log is deactivated** (2026-12-08, task T5 in
+  `docs/plan-next-phases.md`): do not read, claim, write, or archive it unless
+  the user turns it back on. The tool (`vendor/backchannel/`, skill
+  `agent-log`) stays, and `just agent-log-check` stays in `just preflight`, so
+  the committed archive in `wiki/agent-log/` is still held to its rules.
 - **Say which rung you reached**: *unit tests* (`just test`), *ran the CLI*
   (you ran the subcommand and read its output), *ran in a live harness*
   (a real session fired the hook). Never claim more than you saw.
@@ -140,7 +141,7 @@ exit status separately, or use `set -o pipefail`.
 |---|---|
 | `ship` | landing work through a branch, a PR, and one confirmation |
 | `use-a-worktree` | branching work in isolation |
-| `agent-log` | claiming paths, recording work and dropped work where other worktrees can read it, and archiving it per PR |
+| `agent-log` | the shared agent log; deactivated: only when the user turns it back on, or to flag a committed archive line |
 | `new-mapping` | adding a harness: discover, draft, review, fixtures, live check |
 | `change-the-schema` | changing the mapping schema or the canonical config |
 | `report-harness` | describing your own harness in an issue |
