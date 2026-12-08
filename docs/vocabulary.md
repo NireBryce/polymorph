@@ -54,6 +54,26 @@ stays coherent. Until a slice lands, everything here describes a proposal.
   into files another harness reads and honours. On demand for contributors;
   one slice of loadout management, not a synonym for it.
 
+- **kind** — one category of agent configuration a repository provides:
+  settings, hooks, skills, memory files, rules, and the `.claude/` directory.
+  Each kind has its source paths, its place in the basecamp store, and a
+  treatment, listed once in `src/polymorph/kinds.py`
+  ([artifact kinds proposal](proposal-artifact-kinds.md)). Decided 2026-12-08.
+  Disambiguation: the decisions file also keys on the kind of a hook
+  mismatch (`no-event`, `missing-field`, ...); write that one "mismatch kind",
+  never bare "kind".
+- **treatment** — how polymorph handles a kind, one of three:
+  `transliterate` (read into the canonical config and written per harness
+  through a mapping: settings and hooks), `link` (discovered, reported in the
+  gap report, and symlinked where a built-in coverage table says a harness
+  reads it: skills, memory files, rules), and `report` (discovered and
+  reported only: `.claude/`). The **discover-and-report kinds** are the
+  `link` and `report` ones together. Decided 2026-12-08.
+- **transform** — a named built-in function in `src/` that changes a kind's
+  content for one harness, selected by name from a coverage table. None
+  exists yet; the first is built with the first harness that needs one.
+  Decided 2026-12-08.
+
 ## Retired words
 
 - **workshop** — the placeholder the pivot carried until it was named; it
@@ -68,3 +88,16 @@ stays coherent. Until a slice lands, everything here describes a proposal.
 - **spawn point** — rejected: "spawn" does not survive translation out of
   gaming English, and it names a place.
 - **brief** — the gap report already says it.
+- **artifact kind** — for a kind: "artifact" already means output in
+  "equipped artifact", and a kind is what the repository provides.
+- **inventory kind** — for a kind: "inventory" already names the discovery
+  pass, and #76 uses it for an external scanner.
+- **kind registry**, **registry** — for the list of kinds: suggests things
+  registering at run time; the list is a fixed table in code.
+- **kind table** — the placeholder the proposal used; the list is `KINDS`.
+- **mode**, **strategy**, **handling** — for a treatment: "mode" already
+  names merge and publish modes here, "strategy" is jargon, and "handling"
+  says less.
+- **converter** — for a transform: says less. **adapter** is taken
+  (`polymorph adapter`), and **template** names the hook-config writers in
+  `generate.py`.
