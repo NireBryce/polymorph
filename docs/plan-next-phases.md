@@ -13,11 +13,13 @@ This page is written to be worked from without the conversation that produced it
 | 2026-11-10 | Order: cleanup, then the log trial with the read-only work beside it, then stage 2 ahead of the transliteration refactor. Reasoning in [Order](#order). | agent proposed, user agreed |
 | 2026-11-10 | Forks are out of the agent flow: skill `ship` pushes `feat/...` branches to `origin`, and `just ship-land` refuses a PR whose head is in another repository. Stage 2 pushing refs to the upstream repository is inside that flow; fork contributors stay out of scope (they cannot push upstream refs). | read from the skills and `scripts/ship_land.py` |
 | 2026-11-10 | "Say what happened, not what to do" in log entries is a convention, not a rule the script enforces. | recorded in the [style guide](../prototypes/agent-log/style-guide.md) |
+| 2026-12-08 | The agent log's repository is `NireBryce/backchannel` (public, secret scanning and push protection on). How polymorph gets the tool (vendored, installed, or a nix flake input) is still open (T17). | user |
+| 2026-12-08 | Secret scanning and push protection turned on for `NireBryce/polymorph`; both were off. | user |
 | 2026-12-08 | #111: the agent log becomes a composable tool in its own repository (option 2). polymorph keeps only its skill and `AGENTS.md` rows; stage 2 is built in the new repository, after extraction, so no push code sits in polymorph's trust model. | user |
 
 Open, waiting on the user:
 
-- A yes to run the secret-scanning test (task T6). `AGENTS.md` limits what agents file and push to `NireBryce/polymorph` unless the user names another project, and the test needs a throwaway private repository.
+- How polymorph gets the agent log once it lives in `NireBryce/backchannel` (T17): a vendored copy, an installed command, or a nix flake input.
 
 ## Where things stand
 
@@ -51,7 +53,7 @@ State is `open`, `blocked`, `in progress`, or `done`. Change a task's state in t
 | T3 | Fix `ci-wait` so it cannot pass for a stale head (#112): take the expected sha (a flag, or the PR branch's remote tip) and keep polling while the PR head differs | none | a stub-`gh` test returns the old head first and the new head second, and exit 0 happens only for the new one; the `ship` skill's compare-the-sha line is removed or kept as a backstop | done (kept as a backstop) |
 | T4 | Run the agent log as the standard way of working for about five PRs, on every machine in use. Log each surprise as a `gotcha`. Fill the [trial notes](#trial-notes) table after each PR | T1 | five rows in the table | in progress |
 | T5 | Trial exit decision: keep, trim (name the kind or rule), or remove (the style guide's "Undoing this") | T4 | the decision and its reasons are recorded under Decisions | blocked |
-| T6 | Test whether GitHub's secret scanning looks at custom refs: in a throwaway private repository, push a ref holding a runtime-built, token-shaped fake, and see whether GitHub flags it; delete the repository after | the user's yes | the result is written under "Unverified" in [stage-2.md](../prototypes/agent-log/stage-2.md) | blocked |
+| T6 | Test whether GitHub's secret scanning looks at custom refs: in a throwaway repository (public: secret scanning is not offered on a private personal repository without a paid add-on), push a ref holding a runtime-built, token-shaped fake, and see whether GitHub flags it; delete the repository after | the user's yes | the result is written under "Unverified" in [stage-2.md](../prototypes/agent-log/stage-2.md) | done (push protection refuses custom refs; scanning after a push untested); the throwaway repository is the user's to delete |
 | T7 | Decide #111: polymorph module or composable tool (or stays here) | T4 under way | the decision is recorded on #111 and under Decisions | done (composable tool) |
 | T8 | Stage 2, step 1, in the agent log's own repository: `sync --dry-run`. Per-agent refs under `refs/agent-log/`, entries as commits with fixed metadata, the rules run over every commit that would be pushed; nothing is pushed | T5, T6, T17 | tests, including a planted violation that refuses the whole run | blocked |
 | T9 | Stage 2, step 2: push the agent's own ref and fetch everyone's; first `sync` of a session asks the user; a `pre-push` hook refuses `refs/agent-log/*` unless the script pushes | T8 | tests against a local bare remote; one hand-run against a throwaway repository | blocked |
@@ -72,7 +74,7 @@ State is `open`, `blocked`, `in progress`, or `done`. Change a task's state in t
 4. Land through skill `ship`. Say which rung you reached (unit tests, ran the CLI, or ran in a live harness).
 5. In the same PR: set the task's state, add a row to Decisions if a decision was made, and fix any doc the change made stale (skill `docs-sync`).
 
-Two tasks need the user, not only an agent: T6 (pushes to GitHub) and T17 (a new repository). Do not start either without them.
+T17 needs the user's choice of how polymorph gets the tool; do not start it without that.
 
 ## Trial notes
 
@@ -84,6 +86,7 @@ Fill one row per PR during T4. A rejected entry counts only if the rule fired on
 | #116 (T7) | machine A | 8 (claim, 2 release, 3 gotcha, decision, done) | 0 by a rule; 1 entry broke the `just` recipe's shell quoting | 0 | a claim stayed open after `ship-land` removed its worktree; a release naming another worktree's claim closed nothing; an apostrophe broke the recipe |
 | #117 (recipe quoting) | machine A | 4 (claim, decision, done, release) | 0 | 0 | none new; the bug fixed here was a #116 gotcha, reproduced in a scratch log directory |
 | #118 (T16) | machine A | 4 (claim, decision, done, release) | 0 | 0 | none |
+| this PR (T6) | machine A | 5 (claim, decision, gotcha, done, release) | 1 (the strict-grammar rule, on an ordinary sentence with a sensitive word and a digit) | 1 | none |
 
 Token cost to compare against: the estimate before the trial is 3,500 to 5,500 tokens per session, mostly input (reads at session start and before editing a shared path, 6 to 10 writes).
 
@@ -107,7 +110,7 @@ A rule with a false positive blocks a ship until the entry is rewritten. The rul
 
 ## Phase C: what stage 2 could break
 
-A pushed line cannot be recalled, so this is the first step that cannot be undone. Fork contributors are left out. GitHub's behaviour with custom refs is unverified until T6. The full design, and what was deliberately not designed, is in [stage-2.md](../prototypes/agent-log/stage-2.md).
+A pushed line cannot be recalled, so this is the first step that cannot be undone. Fork contributors are left out. GitHub push protection refuses a known secret type on a custom ref as on a branch (T6), only where it is turned on. The full design, and what was deliberately not designed, is in [stage-2.md](../prototypes/agent-log/stage-2.md).
 
 ## Phase D: what the refactor could break
 
