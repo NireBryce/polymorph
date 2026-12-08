@@ -71,7 +71,7 @@ Locks or leases. The comments transport, a service, notes, or an orphan branch. 
 
 ## Where it lives
 
-Repo tooling in `scripts/` or `prototypes/`, not part of polymorph's product: it coordinates this repository's own development and has nothing to do with equipping a harness, and as a product feature it would push to users' remotes on their behalf. Whether it becomes its own tool is #111, to be decided before T8.
+In the agent log's own repository, not in polymorph: #111 decided (2026-12-08) that the log becomes a composable tool, and stage 2 is built after the move (T17). It coordinates development and has nothing to do with equipping a harness, and as a polymorph feature it would push to users' remotes on their behalf.
 
 ## Unverified
 

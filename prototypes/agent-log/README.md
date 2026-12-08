@@ -68,6 +68,14 @@ each of these in the same change (skill `docs-sync`):
 - **One clone.** Nothing moves a log between clones or machines.
 - **`--redact` is cosmetic.** The old text stays in git history; rotation is
   the remedy.
+- **A claim outlives its worktree.** `just ship-land` removes the worktree but
+  writes no `release`, so the claim stays open until someone releases it with
+  `--wt NAME --ref ID`. A `release --ref` written from another worktree is
+  accepted and closes nothing: claims close only within their own `wt=`.
+- **The `just agent-log` recipe passes its arguments to the shell unquoted.**
+  An apostrophe in an entry breaks the call; run
+  `python3 prototypes/agent-log/agent_log.py` directly for text that `just`
+  cannot carry.
 
 ## Where it is going
 
@@ -75,7 +83,10 @@ each of these in the same change (skill `docs-sync`):
   one git ref per agent under `refs/agent-log/`, a `sync` that re-runs the gate
   before it pushes and refuses the whole push on a failure, fixed commit
   metadata, advisory claims. A pushed line cannot be recalled, so this stage
-  is the first one that cannot be undone, and it may belong in its own repo.
-  Whether the log is a polymorph module or a separate tool is issue #111.
+  is the first one that cannot be undone. It is built after the move below.
+- **Its own repository (decided in #111, 2026-12-08):** the log becomes a
+  composable tool; polymorph keeps its skill, `AGENTS.md` rows, and `just`
+  recipes. Tasks T16 (conventions into configuration) and T17 (the move) in
+  [the plan](../../docs/plan-next-phases.md).
 - **Keep it extractable:** no imports from polymorph; the archive path and
   the forbidden words belong in flags or a small config file, not in code.
