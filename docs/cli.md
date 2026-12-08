@@ -189,7 +189,9 @@ them resolves to it, directly or through a symlink; otherwise it is a gap with a
 A symlink whose resolved target is already honoured content is a **pointer**, not a gap,
 and is left out of the report: a memory file the table names, or a path inside (or equal
 to) a directory the table honours for some kind (`.claude/skills` -> `.agents/skills` when
-the table honours skills there). A real second copy is never a pointer: that is
+the table honours skills there). A symlink into the settings or hooks source
+(`.claude/settings.json` -> `.agents/settings.json`) is a pointer for every harness, which
+gets those through `generate`. A real second copy is never a pointer: that is
 `unlinked-copy` drift.
 
 For `no-link` the `fix` text is the command that makes the link

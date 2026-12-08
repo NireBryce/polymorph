@@ -194,7 +194,9 @@ equipping: kinds it never reads (`unsupported`), and paths it reads that are mis
 A symlink whose resolved target is already honoured content is a pointer, not a gap:
 `.claude/skills` -> `.agents/skills` when the table honours skills at `.agents/skills`, or
 `CLAUDE.md` -> `AGENTS.md` when the table honours `AGENTS.md` -- the harness reads those
-bytes through the other path, so the report leaves them out. A real second copy stays a
+bytes through the other path, so the report leaves them out. A symlink into the
+transliterated settings or hooks (`.claude/settings.json` -> `.agents/settings.json`) is a
+pointer too: the harness gets them through generate. A real second copy stays a
 gap: the pointer rule needs a symlink.
 
 What a harness honours is the **coverage table**, `coverage/NAME.toml` -- data with the

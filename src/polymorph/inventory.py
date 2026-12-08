@@ -15,7 +15,8 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from .kinds import DIR, DISCOVER_AND_REPORT, kind_named
+from .kinds import DIR, DISCOVER_AND_REPORT, TRANSLITERATE, kind_named
+from .kinds import KINDS as ALL_KINDS
 from .resources import COVERAGE_DIR
 
 REPO_DIR = ".polymorph/basecamp/coverage"
@@ -274,10 +275,19 @@ def _honoured_target(repo: Path, cap: Coverage, kind: str, item: Item) -> bool:
     the table reads skills there. A memory item counts as honoured only through `_reached`,
     which already compares resolved paths; a memory symlink pointing anywhere else (or at a
     file only honoured as another kind) stays a gap.
+
+    A symlink into a transliterated kind's source (`.claude/settings.json` ->
+    `.agents/settings.json`) is a pointer for every harness: the harness gets those
+    settings and hooks through generate, never by reading the file.
     """
     if item.target is None or kind == "memory":
         return False
     resolved_target = (repo / item.target).resolve()
+    for transliterated in (source for kind_entry in ALL_KINDS if kind_entry.treatment == TRANSLITERATE
+                           for source in kind_entry.sources):
+        resolved_source = (repo / transliterated.path).resolve()
+        if resolved_target == resolved_source or resolved_source in resolved_target.parents:
+            return True
     if any(_same(repo / item.target, repo / memory_read) for memory_read in cap.memory):
         return True
     for honoured_dir in (cap.skills, cap.rules, cap.claude_dir):
