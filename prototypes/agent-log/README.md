@@ -72,10 +72,6 @@ each of these in the same change (skill `docs-sync`):
   writes no `release`, so the claim stays open until someone releases it with
   `--wt NAME --ref ID`. A `release --ref` written from another worktree is
   accepted and closes nothing: claims close only within their own `wt=`.
-- **The `just agent-log` recipe passes its arguments to the shell unquoted.**
-  An apostrophe in an entry breaks the call; run
-  `python3 prototypes/agent-log/agent_log.py` directly for text that `just`
-  cannot carry.
 
 ## Where it is going
 

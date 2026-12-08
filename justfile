@@ -1,3 +1,5 @@
+set positional-arguments
+
 # List the recipes
 default:
     @just --list
@@ -35,7 +37,7 @@ self-check:
 
 # Add, read, archive, prune, flag or resolve agent-log entries (prototypes/agent-log/style-guide.md); try `just agent-log read`
 agent-log *args:
-    python3 prototypes/agent-log/agent_log.py {{args}}
+    python3 prototypes/agent-log/agent_log.py "$@"
 
 # Re-run the agent log's rules over the committed archive; fails on a bad line or an unresolved flag
 agent-log-check:
@@ -50,8 +52,8 @@ install-hooks:
 
 # Wait for CI on a PR's (or branch's) head commit; exit 0 only when it succeeded and the PR is CLEAN
 ci-wait *args:
-    python3 scripts/ci_wait.py {{args}}
+    python3 scripts/ci_wait.py "$@"
 
 # Merge a green PR pinned to its head, close the issues its body says it Closes, fast-forward its base branch, delete the branch and its worktree
 ship-land pr *args:
-    python3 scripts/ship_land.py {{pr}} {{args}}
+    python3 scripts/ship_land.py "$@"
