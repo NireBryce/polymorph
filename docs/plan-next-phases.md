@@ -13,6 +13,7 @@ This page is written to be worked from without the conversation that produced it
 | 2026-11-10 | Order: cleanup, then the log trial with the read-only work beside it, then stage 2 ahead of the transliteration refactor. Reasoning in [Order](#order). | agent proposed, user agreed |
 | 2026-11-10 | Forks are out of the agent flow: skill `ship` pushes `feat/...` branches to `origin`, and `just ship-land` refuses a PR whose head is in another repository. Stage 2 pushing refs to the upstream repository is inside that flow; fork contributors stay out of scope (they cannot push upstream refs). | read from the skills and `scripts/ship_land.py` |
 | 2026-11-10 | "Say what happened, not what to do" in log entries is a convention, not a rule the script enforces. | recorded in the [style guide](../prototypes/agent-log/style-guide.md) |
+| 2026-12-08 | #111: the agent log becomes a composable tool in its own repository (option 2). polymorph keeps only its skill and `AGENTS.md` rows; stage 2 is built in the new repository, after extraction, so no push code sits in polymorph's trust model. | user |
 
 Open, waiting on the user:
 
@@ -27,14 +28,14 @@ Landed on `experimental`:
 - The agent log, a prototype in `prototypes/agent-log/` ([README](../prototypes/agent-log/README.md), [style guide](../prototypes/agent-log/style-guide.md)): a shared one-line-per-event log for agents in separate worktrees of one clone, archived into the PR, with rules that keep secrets and instruction-shaped text out of it. `AGENTS.md` tells every session to use it.
 - The rule that a step repeated the same way is a script, not prose, with room for an agent to tell the user when a skill would be a big gain.
 
-Open GitHub items: #111 (is the agent log a polymorph module or a composable tool?), #108 (split transliteration by artifact kind), #105 (a harness-neutral canonical format), #76 (extracting skills and scripts across repos).
+Open GitHub items: #108 (split transliteration by artifact kind), #105 (a harness-neutral canonical format), #76 (extracting skills and scripts across repos).
 
 ## Order
 
 1. Merge the two small text PRs (T1, T2).
 2. In parallel, all cheap or read-only: the log trial (T4), the skills-versus-scripts audit (T11), the survey of what each artifact kind does today (T12), the stage 2 design on paper (done, in [stage-2.md](../prototypes/agent-log/stage-2.md)), and the secret-scanning test (T6).
-3. Decide #111 (T7) before building stage 2. Stage 2 pushes to remotes and cannot be undone, which is the strongest argument for making the log its own tool; if it becomes one, extract it first so the push code never sits in polymorph's trust model.
-4. Build stage 2 (T8 to T10) only after the trial's exit decision (T5), the scanning-test result (T6), and the #111 decision (T7). The first build pushes nothing.
+3. #111 is decided (T7): the log becomes its own tool. Extract it first (T16, then T17) so the push code never sits in polymorph's trust model.
+4. Build stage 2 (T8 to T10) in the new repository, only after the trial's exit decision (T5), the scanning-test result (T6), and the move (T17). The first build pushes nothing.
 5. Then the transliteration proposal (T13, T14); build it only after the user accepts the proposal (T15).
 
 Why stage 2 before the refactor: the single-clone log helps agents on one machine, and on separate machines work is seen only through archives in merged PRs, so a conflict shows up at PR time. Stage 2 is the coordination feature; the refactor has no deadline.
@@ -51,8 +52,8 @@ State is `open`, `blocked`, `in progress`, or `done`. Change a task's state in t
 | T4 | Run the agent log as the standard way of working for about five PRs, on every machine in use. Log each surprise as a `gotcha`. Fill the [trial notes](#trial-notes) table after each PR | T1 | five rows in the table | in progress |
 | T5 | Trial exit decision: keep, trim (name the kind or rule), or remove (the style guide's "Undoing this") | T4 | the decision and its reasons are recorded under Decisions | blocked |
 | T6 | Test whether GitHub's secret scanning looks at custom refs: in a throwaway private repository, push a ref holding a runtime-built, token-shaped fake, and see whether GitHub flags it; delete the repository after | the user's yes | the result is written under "Unverified" in [stage-2.md](../prototypes/agent-log/stage-2.md) | blocked |
-| T7 | Decide #111: polymorph module or composable tool (or stays here) | T4 under way | the decision is recorded on #111 and under Decisions | open |
-| T8 | Stage 2, step 1: `sync --dry-run`. Per-agent refs under `refs/agent-log/`, entries as commits with fixed metadata, the rules run over every commit that would be pushed; nothing is pushed | T5, T6, T7 | tests, including a planted violation that refuses the whole run | blocked |
+| T7 | Decide #111: polymorph module or composable tool (or stays here) | T4 under way | the decision is recorded on #111 and under Decisions | done (composable tool) |
+| T8 | Stage 2, step 1, in the agent log's own repository: `sync --dry-run`. Per-agent refs under `refs/agent-log/`, entries as commits with fixed metadata, the rules run over every commit that would be pushed; nothing is pushed | T5, T6, T17 | tests, including a planted violation that refuses the whole run | blocked |
 | T9 | Stage 2, step 2: push the agent's own ref and fetch everyone's; first `sync` of a session asks the user; a `pre-push` hook refuses `refs/agent-log/*` unless the script pushes | T8 | tests against a local bare remote; one hand-run against a throwaway repository | blocked |
 | T10 | Stage 2, step 3: claims through `sync`, with the overlap report and the back-off rule | T9 | two clones claim the same path within one fetch window and both see the overlap | blocked |
 | T11 | D0, the skills-versus-scripts audit: every skill, every step, a verdict (script, keep as skill, ask the user), and the recipe each script row would need | none | the table is in this repository and the "script" rows are filed or done | open |
@@ -60,6 +61,8 @@ State is `open`, `blocked`, `in progress`, or `done`. Change a task's state in t
 | T13 | D2, the proposal for composable transliteration: what a kind declares, how kinds compose in `equip`, how a transform is expressed, what #105 and #76 are assumed to be | T12 | a proposal page the user accepts or rejects | blocked |
 | T14 | D3, the name check against [Vocabulary](vocabulary.md) (skill `name-a-thing`) | T13 | the name and the rejected names are recorded in `docs/vocabulary.md` | blocked |
 | T15 | D4, build the accepted proposal one kind at a time, each behind a test on a case the kind should catch | T13 accepted, T14 | one task per kind, added here when accepted | blocked |
+| T16 | Make the agent log extractable here: this repository's conventions (the archive path, the forbidden words, the vocabulary that forces the strict grammar) move from code into flags or a small config file, and nothing in `agent_log.py` names polymorph | T7 | `tests/test_agent_log.py` passes with a config that names another archive path and word list; `grep` finds no polymorph-specific value in the code | open |
+| T17 | Move the agent log into its own repository. The user creates and names the repository (skill `name-a-thing` for the name); polymorph keeps the skill, the `AGENTS.md` rows, and the `just` recipes, which call a vendored copy or an installed one, chosen with the user (no runtime or test dependency either way) | T16, the user | the prototype directory is gone from polymorph, every row in the agent log README's "Skills and files that reference it" table is updated, and `just preflight` passes | blocked |
 
 ## How to pick up a task
 
@@ -69,7 +72,7 @@ State is `open`, `blocked`, `in progress`, or `done`. Change a task's state in t
 4. Land through skill `ship`. Say which rung you reached (unit tests, ran the CLI, or ran in a live harness).
 5. In the same PR: set the task's state, add a row to Decisions if a decision was made, and fix any doc the change made stale (skill `docs-sync`).
 
-Two tasks need the user, not only an agent: T6 (pushes to GitHub) and T7 (a decision). Do not start either without them.
+Two tasks need the user, not only an agent: T6 (pushes to GitHub) and T17 (a new repository). Do not start either without them.
 
 ## Trial notes
 
@@ -78,6 +81,7 @@ Fill one row per PR during T4. A rejected entry counts only if the rule fired on
 | PR | Machine | Entries written | Rejections | Of those, false positives | Surprises (as gotcha entries) |
 |---|---|---|---|---|---|
 | #115 (T3) | machine A | 3 (claim, decision, done) | 0 | 0 | none |
+| #116 (T7) | machine A | 8 (claim, 2 release, 3 gotcha, decision, done) | 0 by a rule; 1 entry broke the `just` recipe's shell quoting | 0 | a claim stayed open after `ship-land` removed its worktree; a release naming another worktree's claim closed nothing; an apostrophe broke the recipe |
 
 Token cost to compare against: the estimate before the trial is 3,500 to 5,500 tokens per session, mostly input (reads at session start and before editing a shared path, 6 to 10 writes).
 

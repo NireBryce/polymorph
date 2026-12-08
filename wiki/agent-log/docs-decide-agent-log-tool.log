@@ -1,0 +1,4 @@
+2026-12-08T18:41Z id=b54c4c702a wt=wt-decide-111 kind=gotcha | a claim stayed open after ship-land removed its worktree, since nothing released it before the merge
+2026-12-08T18:41Z id=1bb322de03 wt=wt-decide-111 kind=gotcha | a release naming a claim from another worktree was accepted and closed nothing
+2026-12-08T18:41Z id=ae63002418 wt=wt-decide-111 kind=gotcha | an apostrophe in an entry broke the just agent-log recipe, which passes its arguments unquoted to the shell
+2026-12-08T18:42Z id=c7dc9b4b1c wt=wt-decide-111 kind=decision | issue 111 decided by the user, the agent log becomes its own tool and stage 2 is built there after the move
