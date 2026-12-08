@@ -22,10 +22,12 @@ Open, waiting on the user:
 
 Landed on `experimental`:
 
+- The plan (#114) and the lessons from the agent-log work (#113): T1 and T2.
+
 - The agent log, a prototype in `prototypes/agent-log/` ([README](../prototypes/agent-log/README.md), [style guide](../prototypes/agent-log/style-guide.md)): a shared one-line-per-event log for agents in separate worktrees of one clone, archived into the PR, with rules that keep secrets and instruction-shaped text out of it. `AGENTS.md` tells every session to use it.
 - The rule that a step repeated the same way is a script, not prose, with room for an agent to tell the user when a skill would be a big gain.
 
-Open GitHub items: #113 (lessons from the agent-log work), #112 (`ci-wait` can report success for the previous head right after a push), #111 (is the agent log a polymorph module or a composable tool?), #108 (split transliteration by artifact kind), #105 (a harness-neutral canonical format), #76 (extracting skills and scripts across repos).
+Open GitHub items: #111 (is the agent log a polymorph module or a composable tool?), #108 (split transliteration by artifact kind), #105 (a harness-neutral canonical format), #76 (extracting skills and scripts across repos).
 
 ## Order
 
@@ -43,9 +45,9 @@ State is `open`, `blocked`, `in progress`, or `done`. Change a task's state in t
 
 | ID | Task | Depends on | Done when | State |
 |---|---|---|---|---|
-| T1 | Merge #113 (lessons, and two skill lines that carry them) | CI green | merged | open |
-| T2 | Merge this plan's PR | CI green | merged | open |
-| T3 | Fix `ci-wait` so it cannot pass for a stale head (#112): take the expected sha (a flag, or the PR branch's remote tip) and keep polling while the PR head differs | none | a stub-`gh` test returns the old head first and the new head second, and exit 0 happens only for the new one; the `ship` skill's compare-the-sha line is removed or kept as a backstop | open |
+| T1 | Merge #113 (lessons, and two skill lines that carry them) | CI green | merged | done |
+| T2 | Merge this plan's PR | CI green | merged | done |
+| T3 | Fix `ci-wait` so it cannot pass for a stale head (#112): take the expected sha (a flag, or the PR branch's remote tip) and keep polling while the PR head differs | none | a stub-`gh` test returns the old head first and the new head second, and exit 0 happens only for the new one; the `ship` skill's compare-the-sha line is removed or kept as a backstop | done (kept as a backstop) |
 | T4 | Run the agent log as the standard way of working for about five PRs, on every machine in use. Log each surprise as a `gotcha`. Fill the [trial notes](#trial-notes) table after each PR | T1 | five rows in the table | open |
 | T5 | Trial exit decision: keep, trim (name the kind or rule), or remove (the style guide's "Undoing this") | T4 | the decision and its reasons are recorded under Decisions | blocked |
 | T6 | Test whether GitHub's secret scanning looks at custom refs: in a throwaway private repository, push a ref holding a runtime-built, token-shaped fake, and see whether GitHub flags it; delete the repository after | the user's yes | the result is written under "Unverified" in [stage-2.md](../prototypes/agent-log/stage-2.md) | blocked |
