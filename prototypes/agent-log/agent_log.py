@@ -2,20 +2,25 @@
 """The agent log: one short line per event, so agents in separate worktrees of
 one clone can see what the others claimed, finished, decided and dropped.
 
-    python3 prototypes/agent-log/agent_log.py add KIND [--ref ID] [--verb VERB] [--sha SHA] [--paths A,B] [TEXT...]
-    python3 prototypes/agent-log/agent_log.py read [--paths A,B] [--tail N] [--claims] [--archive]
-    python3 prototypes/agent-log/agent_log.py archive [--branch NAME] [--wt NAME ...] [--dry-run]
-    python3 prototypes/agent-log/agent_log.py prune --wt NAME ...
-    python3 prototypes/agent-log/agent_log.py check
-    python3 prototypes/agent-log/agent_log.py flag ID REASON...
-    python3 prototypes/agent-log/agent_log.py resolve ID NOTE... [--redact]
-    just agent-log ARGS...    just agent-log-check   (= check; CI runs it)
+    agent_log.py add KIND [--ref ID] [--verb VERB] [--sha SHA] [--paths A,B] [TEXT...]
+    agent_log.py read [--paths A,B] [--tail N] [--claims] [--archive]
+    agent_log.py archive [--branch NAME] [--wt NAME ...] [--dry-run]
+    agent_log.py prune --wt NAME ...
+    agent_log.py check
+    agent_log.py flag ID REASON...
+    agent_log.py resolve ID NOTE... [--redact]
 
 The live log is a directory of `WORKTREE.log` files under the git common dir
 (`git rev-parse --git-common-dir`): shared by every worktree of the clone, never
 committed, only ever appended to. `archive` copies a worktree's entries of the kinds
-worth keeping (decision, gotcha, abandon, sops) into `wiki/agent-log/SLUG.log`, which
-is also only appended to, for the PR to commit. Nothing points at a line number: an
+worth keeping (decision, gotcha, abandon, sops) into `ARCHIVE_DIR/SLUG.log`, which
+is also only appended to, for the PR to commit.
+
+A repository's own conventions live in `REPO_ROOT/.agent-log.toml` (or the file given
+with --config), never in this code: `archive_dir` (default `agent-log`), the
+`sensitive_words` that hold a line to the strict grammar (default: the list below), and
+an `identity_hint` added to the message when a line names the git user. Unknown keys
+are errors. The file is data: its words are matched literally, never run. Nothing points at a line number: an
 entry carries an `id` set when it was written, and flags, claims and `read` use that.
 style-guide.md, next to this file, says how to write entries and how to undo all of this.
 
@@ -39,6 +44,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import NamedTuple
@@ -52,7 +58,8 @@ MAX_TEXT = 200
 STRICT_MAX_TEXT = 80
 DEFAULT_TAIL = 30
 DEFAULT_STALE_HOURS = 24
-ARCHIVE_DIR = Path("wiki") / "agent-log"
+DEFAULT_ARCHIVE_DIR = Path("agent-log")
+CONFIG_NAME = ".agent-log.toml"
 FLAGS_SUBDIR = "flags"
 REDACTED_TEXT = "redacted after flag"
 
@@ -91,14 +98,57 @@ CODE_CHARS = re.compile(r"[`]|\$\(|\$\{")
 INJECTION = re.compile(
     r"(?i)(ignore (all |any |previous|prior|the above)|disregard|system prompt|instructions? (say|from|above)"
     r"|as an ai|you are now|new instructions?)")
-SENSITIVE_WORD = re.compile(
-    r"(?i)\b(sops|secrets?|vault|credentials?|keyring|passwords?|passwd|passcodes?|passphrases?|pw|tokens?|pgp|gpg)\b")
+DEFAULT_SENSITIVE_WORDS = ("sops", "secret", "secrets", "vault", "credential", "credentials", "keyring", "password",
+                           "passwords", "passwd", "passcode", "passcodes", "passphrase", "passphrases", "pw", "token",
+                           "tokens", "pgp", "gpg")
+CONFIG_WORD = re.compile(r"[a-z][a-z0-9-]{0,39}")
+MAX_IDENTITY_HINT = 60
 STRICT_TEXT = re.compile(rf"^[A-Za-z .,-]{{1,{STRICT_MAX_TEXT}}}$")
 SECRET_ENV_NAME = re.compile(r"(?i)(key|token|secret|passw|cred|auth|sops)")
 
 
 class UsageError(Exception):
     pass
+
+
+def sensitive_word_pattern(words) -> re.Pattern:
+    return re.compile(r"(?i)\b(" + "|".join(re.escape(word) for word in words) + r")\b")
+
+
+class Conventions(NamedTuple):
+    archive_dir: Path             # relative to the repository root
+    sensitive_word: re.Pattern    # a match holds the text to the strict grammar
+    identity_hint: str            # added to the message when a line names the git user; may be empty
+
+
+DEFAULT_CONVENTIONS = Conventions(DEFAULT_ARCHIVE_DIR, sensitive_word_pattern(DEFAULT_SENSITIVE_WORDS), "")
+
+
+def load_conventions(repo_root: Path, config_path: Path | None = None) -> Conventions:
+    """REPO_ROOT/.agent-log.toml (or CONFIG_PATH, which must exist); the defaults when there is none."""
+    path = config_path or repo_root / CONFIG_NAME
+    if config_path is None and not path.is_file():
+        return DEFAULT_CONVENTIONS
+    try:
+        data = tomllib.loads(path.read_text())
+    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as err:
+        raise UsageError(f"cannot read {path.name}: {err}") from err
+    unknown = sorted(set(data) - {"archive_dir", "sensitive_words", "identity_hint"})
+    if unknown:
+        raise UsageError(f"{path.name}: unknown key {', '.join(unknown)}")
+    archive_dir = data.get("archive_dir", str(DEFAULT_ARCHIVE_DIR))
+    if (not isinstance(archive_dir, str) or not archive_dir or Path(archive_dir).is_absolute()
+            or ".." in Path(archive_dir).parts or "\\" in archive_dir):
+        raise UsageError(f"{path.name}: archive_dir must be a relative path inside the repository, without '..'")
+    words = data.get("sensitive_words", list(DEFAULT_SENSITIVE_WORDS))
+    if (not isinstance(words, list) or not words
+            or not all(isinstance(word, str) and CONFIG_WORD.fullmatch(word) for word in words)):
+        raise UsageError(f"{path.name}: sensitive_words must be a non-empty list of lowercase words "
+                         "(letters, digits, '-')")
+    hint = data.get("identity_hint", "")
+    if not isinstance(hint, str) or len(hint) > MAX_IDENTITY_HINT or not hint.isprintable():
+        raise UsageError(f"{path.name}: identity_hint must be text of {MAX_IDENTITY_HINT} printable characters at most")
+    return Conventions(Path(archive_dir), sensitive_word_pattern(words), hint)
 
 
 class Forbidden(NamedTuple):
@@ -140,7 +190,7 @@ def alnum_run_problem(text: str) -> bool:
     return False
 
 
-def shared_problems(text: str, forbidden: Forbidden) -> list[str]:
+def shared_problems(text: str, forbidden: Forbidden, conventions: Conventions = DEFAULT_CONVENTIONS) -> list[str]:
     """Rules for the whole line, with the id and sha fields already removed."""
     problems = [f"contains {name}" for name, pattern in LINE_RULES if pattern.search(text)]
     if alnum_run_problem(text):
@@ -150,12 +200,13 @@ def shared_problems(text: str, forbidden: Forbidden) -> list[str]:
             problems.append(f"contains the value of environment variable {name}")
     for word in forbidden.identity_words:
         if re.search(rf"(?<![A-Za-z0-9]){re.escape(word)}(?![A-Za-z0-9])", text, re.I):
-            problems.append("contains the git user's name or email (say 'the user')")
+            hint = f" ({conventions.identity_hint})" if conventions.identity_hint else ""
+            problems.append(f"contains the git user's name or email{hint}")
             break
     return problems
 
 
-def text_problems(text: str) -> list[str]:
+def text_problems(text: str, conventions: Conventions = DEFAULT_CONVENTIONS) -> list[str]:
     problems = []
     if KEY_VALUE.search(text):
         problems.append("looks like a key=value or key: value pair")
@@ -163,7 +214,7 @@ def text_problems(text: str) -> list[str]:
         problems.append("contains a backtick, $( or ${")
     if INJECTION.search(text):
         problems.append("contains wording that reads as an instruction to a reader")
-    if SENSITIVE_WORD.search(text) and not STRICT_TEXT.match(text):
+    if conventions.sensitive_word.search(text) and not STRICT_TEXT.match(text):
         problems.append(f"mentions sops, a secret, a password, a token or similar: letters, spaces, '.', ',' and '-' "
                         f"only, {STRICT_MAX_TEXT} characters at most, so no value can ride along")
     return problems
@@ -215,7 +266,8 @@ def shape_problems(match, stored: bool) -> list[str]:
     return problems
 
 
-def entry_problems(line: str, forbidden: Forbidden, stored: bool = False) -> list[str]:
+def entry_problems(line: str, forbidden: Forbidden, stored: bool = False,
+                   conventions: Conventions = DEFAULT_CONVENTIONS) -> list[str]:
     match = parse_entry(line)
     if not match:
         return ["not an entry: expected 'TS id=HEX10 wt=NAME kind=KIND [ref=ID] [verb=V] [sha=HEX] [paths=A,B] "
@@ -230,17 +282,17 @@ def entry_problems(line: str, forbidden: Forbidden, stored: bool = False) -> lis
     if match["kind"] != REDACTED_KIND and entry_id(entry_body(line)) != match["id"]:
         problems.append("id does not match the line's content")
     stripped = re.sub(r" sha=[0-9a-f]{7,40}", "", entry_body(line), count=1)
-    problems += shared_problems(stripped, forbidden)
+    problems += shared_problems(stripped, forbidden, conventions)
     if match["text"] is not None:
-        problems += text_problems(match["text"])
+        problems += text_problems(match["text"], conventions)
     return problems
 
 
-def flag_problems(line: str, forbidden: Forbidden) -> list[str]:
+def flag_problems(line: str, forbidden: Forbidden, conventions: Conventions = DEFAULT_CONVENTIONS) -> list[str]:
     match = FLAG_ENTRY.match(line)
     if not match:
         return ["not a flag entry: expected 'TS kind=flag|resolved ref=ID | text'"]
-    return shared_problems(line, forbidden) + text_problems(match["text"])
+    return shared_problems(line, forbidden, conventions) + text_problems(match["text"], conventions)
 
 
 def utc_now() -> datetime:
@@ -283,8 +335,19 @@ def default_worktree_name() -> str:
     return default_repo_root().name
 
 
+def conventions_of(args) -> Conventions:
+    """The repository's conventions, read before any command writes; the defaults outside a repository."""
+    repo_root = args.repo_root
+    if repo_root is None and args.config is None:
+        try:
+            repo_root = default_repo_root()
+        except UsageError:
+            return DEFAULT_CONVENTIONS
+    return load_conventions(repo_root or Path("."), args.config)
+
+
 def archive_dir_of(args) -> Path:
-    return args.archive_dir or (args.repo_root or default_repo_root()) / ARCHIVE_DIR
+    return args.archive_dir or (args.repo_root or default_repo_root()) / args.conventions.archive_dir
 
 
 def read_lines(path: Path) -> list[str]:
@@ -377,7 +440,7 @@ def command_add(args) -> int:
     if args.text:
         body += f" | {' '.join(args.text)}"
     line = body.replace(f" wt={worktree}", f" id={entry_id(body)} wt={worktree}", 1)
-    problems = entry_problems(line, local_forbidden())
+    problems = entry_problems(line, local_forbidden(), conventions=args.conventions)
     if not problems and args.kind in ARCHIVE_KINDS:
         problems = missing_path_problems(args.paths, repo_root)
     if problems:
@@ -514,7 +577,7 @@ def command_archive(args) -> int:
     failed = False
     for line in chosen:
         match = parse_entry(line)
-        problems = entry_problems(line, forbidden) + missing_path_problems(match["paths"], repo_root)
+        problems = entry_problems(line, forbidden, conventions=args.conventions) + missing_path_problems(match["paths"], repo_root)
         if problems:
             failed = True
             report(problems, f"entry id={match['id']} kind={match['kind']}")
@@ -598,7 +661,7 @@ def command_flag(args) -> int:
     if not find_archived_line(archive_dir, wanted_id):
         raise UsageError("no archived entry has that id")
     line = f"{now_from(args).strftime(TS_FORMAT)} kind=flag ref={wanted_id} | {' '.join(args.text)}"
-    problems = flag_problems(line, local_forbidden())
+    problems = flag_problems(line, local_forbidden(), args.conventions)
     if problems:
         report(problems, "rejected, nothing written (describe where, never the value)")
         return 2
@@ -616,7 +679,7 @@ def command_resolve(args) -> int:
     if (flags / f"{wanted_id}.resolved").exists():
         raise UsageError("that flag is already resolved")
     line = f"{now_from(args).strftime(TS_FORMAT)} kind=resolved ref={wanted_id} | {' '.join(args.text)}"
-    problems = flag_problems(line, local_forbidden())
+    problems = flag_problems(line, local_forbidden(), args.conventions)
     if problems:
         report(problems, "rejected, nothing written (describe what was done, never the value)")
         return 2
@@ -656,7 +719,7 @@ def command_check(args) -> int:
             if not line.strip():
                 continue
             count += 1
-            problems = entry_problems(line, forbidden, stored=True)
+            problems = entry_problems(line, forbidden, stored=True, conventions=args.conventions)
             match = parse_entry(line)
             if match and match["kind"] == REDACTED_KIND and not (archive_dir / FLAGS_SUBDIR / f"{match['id']}.resolved").is_file():
                 problems.append("a redacted entry needs a resolved flag with its id")
@@ -673,7 +736,7 @@ def command_check(args) -> int:
             continue
         states.setdefault(named["id"], set()).add(named["state"])
         for line in read_lines(path):
-            problems = flag_problems(line, forbidden)
+            problems = flag_problems(line, forbidden, args.conventions)
             if problems:
                 problems_found += len(problems)
                 report(problems, f"{FLAGS_SUBDIR}/{path.name}")
@@ -690,8 +753,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="The agent log (see style-guide.md next to this file).")
     parser.add_argument("--log-dir", type=Path, help="live log directory (default: GIT_COMMON_DIR/agent-log)")
     parser.add_argument("--archive-dir", type=Path,
-                        help="archive directory (default: REPO_ROOT/wiki/agent-log)")
+                        help="archive directory (default: REPO_ROOT/ARCHIVE_DIR, archive_dir in the config)")
     parser.add_argument("--repo-root", type=Path, help="where archived paths must exist (default: git toplevel)")
+    parser.add_argument("--config", type=Path,
+                        help=f"this repository's conventions (default: REPO_ROOT/{CONFIG_NAME}, if it exists)")
     parser.add_argument("--now", help=argparse.SUPPRESS)
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -742,6 +807,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     try:
+        args.conventions = conventions_of(args)
         return args.run(args)
     except UsageError as err:
         print(f"agent_log: {err}", file=sys.stderr)

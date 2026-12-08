@@ -152,6 +152,103 @@ def clean_env():
     return {"PATH": os.environ.get("PATH", "")}
 
 
+REPO_ROOT = SCRIPT.parent.parent.parent
+
+
+class ConventionsTests(unittest.TestCase):
+    """T16: what is this repository's habit lives in REPO/.agent-log.toml, not in the code."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.repo = Path(self._tmp.name) / "repo"
+        self.repo.mkdir()
+        (self.repo / "src.py").write_text("x\n")
+        self.live = Path(self._tmp.name) / "live"
+
+    def write_config(self, text):
+        (self.repo / ".agent-log.toml").write_text(text)
+
+    def run_cli(self, *args):
+        return subprocess.run([sys.executable, str(SCRIPT), "--log-dir", str(self.live), "--repo-root", str(self.repo),
+                               "--now", "2026-11-09T14:00Z", *args], capture_output=True, text=True, env=clean_env())
+
+    def test_without_a_config_the_defaults_name_no_repository(self):
+        conventions = agent_log.load_conventions(self.repo)
+        self.assertEqual(conventions.archive_dir, Path("agent-log"))
+        self.assertEqual(conventions.identity_hint, "")
+        self.assertTrue(conventions.sensitive_word.search("the vault"))
+
+    def test_a_config_names_another_archive_path_and_word_list(self):
+        self.write_config('archive_dir = "notes/log"\nsensitive_words = ["hunter"]\nidentity_hint = "say the owner"\n')
+        self.assertEqual(self.run_cli("add", "decision", "--wt", "alpha", "--paths", "src.py", "kept the layout").returncode, 0)
+        archived = self.run_cli("archive", "--wt", "alpha", "--branch", "feat/x")
+        self.assertEqual(archived.returncode, 0, archived.stderr)
+        self.assertTrue((self.repo / "notes" / "log" / "feat-x.log").is_file())
+        self.assertFalse((self.repo / "agent-log").exists())
+        strict = self.run_cli("add", "gotcha", "--wt", "alpha", "the hunter value moved to /srv/x")
+        self.assertEqual(strict.returncode, 2)
+        self.assertIn("letters, spaces", strict.stderr)
+        # a default sensitive word that the config's list leaves out is everyday vocabulary there
+        self.assertEqual(self.run_cli("add", "gotcha", "--wt", "alpha", "the vault moved to /srv/x").returncode, 0)
+
+    def test_check_reads_the_configured_archive(self):
+        self.write_config('archive_dir = "notes/log"\n')
+        (self.repo / "notes" / "log").mkdir(parents=True)
+        (self.repo / "notes" / "log" / "feat-x.log").write_text("not an entry\n")
+        result = self.run_cli("check")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+
+    def test_check_holds_flag_files_to_the_configured_words(self):
+        self.write_config('archive_dir = "notes/log"\nsensitive_words = ["hunter"]\n')
+        flags = self.repo / "notes" / "log" / "flags"
+        flags.mkdir(parents=True)
+        (flags / "0123456789.flag").write_text("2026-11-09T14:00Z kind=flag ref=0123456789 | hunter value at /srv/x\n")
+        (flags / "0123456789.resolved").write_text("2026-11-09T14:00Z kind=resolved ref=0123456789 | rotated\n")
+        result = self.run_cli("check")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("letters, spaces", result.stderr)
+
+    def test_the_identity_hint_is_added_to_the_message(self):
+        conventions = agent_log.Conventions(Path("agent-log"), agent_log.DEFAULT_CONVENTIONS.sensitive_word, "say the owner")
+        forbidden = agent_log.Forbidden({}, ["Some Person"])
+        found = agent_log.entry_problems(make_line(text="asked Some Person"), forbidden, conventions=conventions)
+        self.assertTrue(any("git user's name or email (say the owner)" in message for message in found), found)
+        plain = agent_log.entry_problems(make_line(text="asked Some Person"), forbidden)
+        self.assertTrue(any(message.endswith("git user's name or email") for message in plain), plain)
+
+    def test_a_bad_config_is_a_usage_error_and_writes_nothing(self):
+        for text, fragment in (('archive = "x"\n', "unknown key"),
+                               ('archive_dir = "../outside"\n', "archive_dir"),
+                               ('archive_dir = "/abs"\n', "archive_dir"),
+                               ('sensitive_words = "sops"\n', "sensitive_words"),
+                               ('sensitive_words = ["a(b"]\n', "sensitive_words"),
+                               ('identity_hint = 3\n', "identity_hint"),
+                               ('archive_dir = \n', ".agent-log.toml")):
+            self.write_config(text)
+            result = self.run_cli("add", "done", "--wt", "alpha", "text")
+            self.assertEqual(result.returncode, 2, text)
+            self.assertIn(fragment, result.stderr, text)
+            self.assertFalse(self.live.exists(), text)
+
+    def test_config_flag_overrides_the_default_location(self):
+        other = Path(self._tmp.name) / "elsewhere.toml"
+        other.write_text('archive = "x"\n')
+        result = self.run_cli("--config", str(other), "add", "done", "--wt", "alpha", "text")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("unknown key", result.stderr)
+
+    def test_this_repository_keeps_its_archive_in_wiki(self):
+        conventions = agent_log.load_conventions(REPO_ROOT)
+        self.assertEqual(conventions.archive_dir, Path("wiki") / "agent-log")
+        self.assertIn("the user", conventions.identity_hint)
+
+    def test_the_code_names_nothing_of_this_repository(self):
+        code = SCRIPT.read_text()
+        for repo_specific in ("polymorph", "wiki", "prototypes/", "just agent-log", "the user", "basecamp"):
+            self.assertNotIn(repo_specific, code)
+
+
 class CliTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
