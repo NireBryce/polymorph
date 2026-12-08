@@ -4,8 +4,9 @@
     python3 scripts/ship_land.py PR [--timeout SECONDS] [--interval SECONDS] [--allow-base BRANCH]
     just ship-land PR
 
-Refuses unless scripts/ci_wait.py's conditions hold (every run on the head
-commit succeeded and the PR is CLEAN), and, before merging anything, refuses a PR
+Refuses unless scripts/ci_wait.py's conditions hold (the head GitHub reports is
+the branch's tip on origin, every run on that commit succeeded, and the PR is
+CLEAN), and, before merging anything, refuses a PR
 whose head is in another repository, whose head branch is the base or a protected
 branch (main, master, experimental, the repo's default branch), or whose base is
 not the repo's default branch (`--allow-base BRANCH` permits BRANCH: `experimental`
