@@ -19,7 +19,9 @@ This page is written to be worked from without the conversation that produced it
 | 2026-12-08 | T5: keep the agent log, deactivated. Sessions stop reading, claiming, writing, and archiving it; the tool, the vendored copy, the skill, and the archive check stay. Reasons: day-to-day cost was small (about 2,000 to 3,500 tokens per PR) but the trial never tested its main purpose, claims between concurrent agents, and its two open claim bugs cost cleanups. To turn it back on, revert the PR that recorded this. Stage 2 (T8 to T10) waits for that. | user |
 | 2026-12-08 | #111: the agent log becomes a composable tool in its own repository (option 2). polymorph keeps only its skill and `AGENTS.md` rows; stage 2 is built in the new repository, after extraction, so no push code sits in polymorph's trust model. | user |
 
-Open, waiting on the user: nothing.
+Open, waiting on the user:
+
+- Accept or reject the [artifact kinds proposal](proposal-artifact-kinds.md) (T13): all of it, steps a and b only, or none.
 
 ## Where things stand
 
@@ -58,9 +60,9 @@ State is `open`, `blocked`, `in progress`, or `done`. Change a task's state in t
 | T8 | Stage 2, step 1, in the agent log's own repository: `sync --dry-run`. Per-agent refs under `refs/agent-log/`, entries as commits with fixed metadata, the rules run over every commit that would be pushed; nothing is pushed | the log turned back on (T5), T6, T17 | tests, including a planted violation that refuses the whole run | blocked |
 | T9 | Stage 2, step 2: push the agent's own ref and fetch everyone's; first `sync` of a session asks the user; a `pre-push` hook refuses `refs/agent-log/*` unless the script pushes | T8 | tests against a local bare remote; one hand-run against a throwaway repository | blocked |
 | T10 | Stage 2, step 3: claims through `sync`, with the overlap report and the back-off rule | T9 | two clones claim the same path within one fetch window and both see the overlap | blocked |
-| T11 | D0, the skills-versus-scripts audit: every skill, every step, a verdict (script, keep as skill, ask the user), and the recipe each script row would need | none | the table is in this repository and the "script" rows are filed or done | open |
+| T11 | D0, the skills-versus-scripts audit: every skill, every step, a verdict (script, keep as skill, ask the user), and the recipe each script row would need | none | the table is in this repository and the "script" rows are filed or done | postponed by the user (2026-12-08) |
 | T12 | D1, the survey: fill the [survey table](#survey-table) from the code and the three shipped mappings; read-only | none | the table is filled with the file and line each row comes from | done |
-| T13 | D2, the proposal for composable transliteration: what a kind declares, how kinds compose in `equip`, how a transform is expressed, what #105 and #76 are assumed to be | T12 | a proposal page the user accepts or rejects | open |
+| T13 | D2, the proposal for composable transliteration: what a kind declares, how kinds compose in `equip`, how a transform is expressed, what #105 and #76 are assumed to be | T12 | a proposal page the user accepts or rejects | in progress: [proposal](proposal-artifact-kinds.md) written, waiting on the user |
 | T14 | D3, the name check against [Vocabulary](vocabulary.md) (skill `name-a-thing`) | T13 | the name and the rejected names are recorded in `docs/vocabulary.md` | blocked |
 | T15 | D4, build the accepted proposal one kind at a time, each behind a test on a case the kind should catch | T13 accepted, T14 | one task per kind, added here when accepted | blocked |
 | T16 | Make the agent log extractable here: this repository's conventions (the archive path, the forbidden words, the vocabulary that forces the strict grammar) move from code into flags or a small config file, and nothing in `agent_log.py` names polymorph | T7 | `tests/test_agent_log.py` passes with a config that names another archive path and word list; `grep` finds no polymorph-specific value in the code | done |

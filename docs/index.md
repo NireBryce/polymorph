@@ -16,6 +16,7 @@ polymorph is experimental and unvetted; read [Limits](limits.md) before relying 
 | Use the pivot's words correctly | [Vocabulary](vocabulary.md) |
 | See where the scope goes next | [Loadout pivot plan](plan-loadout-pivot.md) |
 | See the phases after the agent log | [Plan: the phases after the agent log](plan-next-phases.md) |
+| See the proposal for artifact kinds as composable pieces | [Proposal: artifact kinds](proposal-artifact-kinds.md) |
 | Contribute or report a harness | [CONTRIBUTING](../CONTRIBUTING.md) |
 | See what changed | [CHANGELOG](../CHANGELOG.md) |
 
