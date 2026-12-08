@@ -48,7 +48,7 @@ State is `open`, `blocked`, `in progress`, or `done`. Change a task's state in t
 | T1 | Merge #113 (lessons, and two skill lines that carry them) | CI green | merged | done |
 | T2 | Merge this plan's PR | CI green | merged | done |
 | T3 | Fix `ci-wait` so it cannot pass for a stale head (#112): take the expected sha (a flag, or the PR branch's remote tip) and keep polling while the PR head differs | none | a stub-`gh` test returns the old head first and the new head second, and exit 0 happens only for the new one; the `ship` skill's compare-the-sha line is removed or kept as a backstop | done (kept as a backstop) |
-| T4 | Run the agent log as the standard way of working for about five PRs, on every machine in use. Log each surprise as a `gotcha`. Fill the [trial notes](#trial-notes) table after each PR | T1 | five rows in the table | open |
+| T4 | Run the agent log as the standard way of working for about five PRs, on every machine in use. Log each surprise as a `gotcha`. Fill the [trial notes](#trial-notes) table after each PR | T1 | five rows in the table | in progress |
 | T5 | Trial exit decision: keep, trim (name the kind or rule), or remove (the style guide's "Undoing this") | T4 | the decision and its reasons are recorded under Decisions | blocked |
 | T6 | Test whether GitHub's secret scanning looks at custom refs: in a throwaway private repository, push a ref holding a runtime-built, token-shaped fake, and see whether GitHub flags it; delete the repository after | the user's yes | the result is written under "Unverified" in [stage-2.md](../prototypes/agent-log/stage-2.md) | blocked |
 | T7 | Decide #111: polymorph module or composable tool (or stays here) | T4 under way | the decision is recorded on #111 and under Decisions | open |
@@ -77,7 +77,7 @@ Fill one row per PR during T4. A rejected entry counts only if the rule fired on
 
 | PR | Machine | Entries written | Rejections | Of those, false positives | Surprises (as gotcha entries) |
 |---|---|---|---|---|---|
-| | | | | | |
+| #115 (T3) | machine A | 3 (claim, decision, done) | 0 | 0 | none |
 
 Token cost to compare against: the estimate before the trial is 3,500 to 5,500 tokens per session, mostly input (reads at session start and before editing a shared path, 6 to 10 writes).
 
