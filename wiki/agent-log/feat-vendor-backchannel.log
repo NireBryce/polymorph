@@ -1,0 +1,1 @@
+2026-12-08T19:55Z id=7dfcd3a0b6 wt=wt-t17 kind=decision | the tool is vendored from the backchannel commit the flake pins, so running it needs only python and checking it needs nix
