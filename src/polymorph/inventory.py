@@ -15,15 +15,13 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from .kinds import DIR, DISCOVER_AND_REPORT, TRANSLITERATE, kind_named
+from .kinds import KINDS as ALL_KINDS
 from .resources import COVERAGE_DIR
 
 REPO_DIR = ".polymorph/basecamp/coverage"
-KINDS = ("skills", "rules", "memory", "claude_dir")
+KINDS = DISCOVER_AND_REPORT   # the discover-and-report kinds, in gap-report order (kinds.py)
 CAP_KEYS = KINDS
-SKILLS_SOURCE = ".agents/skills"
-RULES_SOURCES = (".claude/rules", ".agents/rules")
-MEMORY_FILES = ("AGENTS.md", "CLAUDE.md")
-CLAUDE_DIR = ".claude"
 
 
 class InventoryError(ValueError):
@@ -126,16 +124,16 @@ def read_inventory(repo: str | Path = ".") -> Inventory:
     """
     repo = Path(repo)
 
-    def items(kind: str, entries: list[Path]) -> tuple[Item, ...]:
-        return tuple(_item(repo, kind, entry) for entry in entries)
+    def entries(kind: str) -> list[Path]:
+        found: list[Path] = []
+        for source in kind_named(kind).sources:
+            if source.shape == DIR:
+                found += _children(repo, source.path)
+            elif (repo / source.path).is_symlink() or (repo / source.path).is_file():
+                found.append(repo / source.path)
+        return found
 
-    return Inventory(
-        skills=items("skills", _children(repo, SKILLS_SOURCE)),
-        rules=items("rules", sum((_children(repo, rules_source) for rules_source in RULES_SOURCES), [])),
-        memory=items("memory", [repo / filename for filename in MEMORY_FILES
-                                if (repo / filename).is_symlink() or (repo / filename).is_file()]),
-        claude_dir=items("claude_dir", _children(repo, CLAUDE_DIR)),
-    )
+    return Inventory(**{kind: tuple(_item(repo, kind, entry) for entry in entries(kind)) for kind in KINDS})
 
 
 def _path_ok(value: str) -> bool:
@@ -277,10 +275,19 @@ def _honoured_target(repo: Path, cap: Coverage, kind: str, item: Item) -> bool:
     the table reads skills there. A memory item counts as honoured only through `_reached`,
     which already compares resolved paths; a memory symlink pointing anywhere else (or at a
     file only honoured as another kind) stays a gap.
+
+    A symlink into a transliterated kind's source (`.claude/settings.json` ->
+    `.agents/settings.json`) is a pointer for every harness: the harness gets those
+    settings and hooks through generate, never by reading the file.
     """
     if item.target is None or kind == "memory":
         return False
     resolved_target = (repo / item.target).resolve()
+    for transliterated in (source for kind_entry in ALL_KINDS if kind_entry.treatment == TRANSLITERATE
+                           for source in kind_entry.sources):
+        resolved_source = (repo / transliterated.path).resolve()
+        if resolved_target == resolved_source or resolved_source in resolved_target.parents:
+            return True
     if any(_same(repo / item.target, repo / memory_read) for memory_read in cap.memory):
         return True
     for honoured_dir in (cap.skills, cap.rules, cap.claude_dir):

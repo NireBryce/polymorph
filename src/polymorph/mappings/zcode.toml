@@ -44,8 +44,8 @@
 # ask-as-allow, config layout), the 2026-11-04 live probe (payload shape,
 # exit 2 blocks, JSON answers ignored, post event fires) and the same day's
 # second round (session_start dispatches live, updatedInput ignored, wiring
-# freeze, case-sensitive matchers). NOT verified, still best guess:
-# skills_dir, context_file (see the report-harness skill).
+# freeze, case-sensitive matchers). What ZCode reads for memory and skills is
+# in src/polymorph/coverage/zcode.toml, not here.
 schema = 1
 name = "zcode"
 verified = "2026-11-04, live probe session (payload shape, exit 2 blocks, JSON answers ignored, post event fires, ask drew no prompt); 2026-11-04, second probe round (session_start dispatches live, updatedInput ignored, wiring freeze, case-sensitive matchers); 2026-10-30, nixos-configs hook comments (payload shape, ask-as-allow)"
@@ -53,8 +53,6 @@ config_path = ".zcode/config.json"
 format = "json"
 delivery = "direct"   # hooks run bare, no adapter; payload is canonical, answers are not (see header)
 template = "claude-like"
-context_file = "AGENTS.md"
-skills_dir = ".agents/skills"
 
 [tools]
 shell = "Bash"
@@ -65,6 +63,8 @@ read = ["Read", "Grep", "Glob"]
 session_start = "SessionStart"
 pre_tool = "PreToolUse"
 post_tool = "PostToolUse"
+stop = "Stop"                         # live 2026-11-04: dispatches on every reply end; an exit-2 continuation was NOT honoured
+user_prompt_submit = "UserPromptSubmit"  # live 2026-11-04: dispatches; a block marker still reached the model, stdout context did not land
 
 [capabilities]
 ask = false            # nixos-configs #448/#458; live: a JSON ask ran with no prompt

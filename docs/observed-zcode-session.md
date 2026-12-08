@@ -66,7 +66,7 @@ from `CLAUDE.md`; it loads nothing under `.agents/`, and reads `AGENTS.md` itsel
 v2.1.277 and only when no `CLAUDE.md` exists in or above the working directory. ZCode's
 repository documents `.agents/skills` and `.zcode/skills` as its skill roots, `AGENTS.md` as
 its instruction file, and `.claude/skills` as not part of discovery. Derived: Claude Code is
-the harness that needs `CLAUDE.md`, `.claude/skills` and `.claude/rules` links to what the
+the harness that needs `CLAUDE.md`, `.claude/skills`, and `.claude/rules` links to what the
 repo keeps under `AGENTS.md` and `.agents/`; ZCode needs none. A third-party review that has
 ZCode reading `.claude/skills` disagrees with ZCode's own documentation. This page's session
 observation of `.agents/skills` agrees with the documentation.
@@ -80,7 +80,7 @@ block, an ask-answer probe did not prompt, the log file was never created. Obser
 harness: each pending hook's enable toggle in Settings → Hooks forced off and disabled, a
 per-hook Trust button disabled with the tooltip "This connection cannot trust this Hook.",
 and a chat-side "Workspace hooks pending review" popover whose Review button navigated to the
-Hooks pane without starting a review. Neither path produced an error, a toast or a log line.
+Hooks pane without starting a review. Neither path produced an error, a toast, or a log line.
 
 Derived: ZCode gates workspace hooks per workspace behind a trust store
 (`~/.zcode/security/workspace-hook-trust-v1.json` on this machine), keyed by a sha256 digest
@@ -120,6 +120,42 @@ A headless probe of the CLI (driven from a live session; report in a scratch dir
   the trust store, or a real gate discrepancy -- one session that reaches a tool call
   settles it.
 
+The trust digest formula, reproduced 26/26 against existing records (kept here because
+it took a headless session's runtime to confirm it): the store's digest is
+`sha256(JSON.stringify(["workspace-hook-declaration", 1, sourceRelativePath,
+sourceDiscoveryOrder, event, matcher, matcherIndex, hookIndex,
+["command", command, asyncIsTrue, shellPart], resolvedTimeoutMs, resolvedMaxOutputBytes]))`
+with `shellPart` one of `["unset"] | ["true"] | ["string", s]`, `resolvedTimeoutMs =
+hook.timeoutMs ?? (hook.timeout ? hook.timeout * 1000 : 60000)` clamped with
+`Math.max(1, Math.round(...))`, default `maxOutputBytes` 32768, and an appended
+`["onError", "deny"]` entry when the hook sets `onError: "deny"`. `hooks trust status
+--json` prints the same digests, and `hooks trust grant --workspace DIR --hook-digest ...`
+(`--all-current --bundle-digest <sha>` for the batch form) grants from them headlessly.
+
+Outcome (probe closed 2026-11-06, still one tool call short of the proof): with browser
+login done and a provider rule enabled, a headless session selected a model and reached
+Z.ai's API -- which answered `429`, code `1305` ("service may be temporarily overloaded")
+on both the coding and general endpoints, directly with curl as well as through the CLI.
+Auth passes; the model turn does not. Two debugging findings along the way, for whoever
+picks this up:
+
+- After a `login`, the shared credential store makes headless provider selection prefer
+  the zai account provider, whose project-token resolve fails headless. Pointing
+  `ZCODE_DATA_BASE_DIR` at an empty scratch directory gives the run its own credential
+  store and restores provider-config selection; the desktop's credentials are untouched.
+- The `login`-written provider rule is the coding-plan template (`zhipu-coding-plan-api-key`);
+  the same key under the standard template (`zai-standard-api`, plain api-key,
+  `https://api.z.ai/api/paas/v4` or the coding endpoint) authenticates but still 1305s.
+  Whether plan keys are served to plain API calls at all is a Z.ai plan question, not a
+  tooling one.
+
+Proven headless so far: invocation, wiring read by sessions, persistent trust grant,
+provider selection, API reach. Still unproven: hooks firing around a completed model
+turn -- which is exactly what the zcode capture driver stays blocked on. Polymorph's
+zcode tooling has only ever been exercised through stub binaries (the capture and probe
+tests); no real zcode session has ever run under it, and the driver's `blocked` flag
+comes off only when a live headless session fires one hook.
+
 ## Hook answers and failure behavior (3.17.2)
 
 Observed on 2026-11-04 in **ZCode 3.17.2**, with a probe hook wired on `PreToolUse` and
@@ -142,10 +178,10 @@ one of several ways:
   quoting its own marker denies its installer. Worked around by writing placeholders and
   materializing the markers with `sed` built from parts.
 - Payloads carry every field twice, camelCase and snake_case (`toolName`/`tool_name`,
-  `toolCallId`/`tool_use_id`), plus `traceId`, `turnId`, `mode`, `permission_mode` and
+  `toolCallId`/`tool_use_id`), plus `traceId`, `turnId`, `mode`, `permission_mode`, and
   `transcriptPath`/`transcript_path`; `PreToolUse` adds `riskLevel` and `sideEffectScope`;
   `PostToolUse` adds `toolResponse`, `toolResultPreview`, `tool_response`. `tool_input`
-  shapes for Bash, Read, Write and Edit matched Claude Code's (`command` + `description`,
+  shapes for Bash, Read, Write, and Edit matched Claude Code's (`command` + `description`,
   `file_path` with optional `limit`, `content`, `old_string`/`new_string`/`replace_all`),
   and a `timeout` set on a Bash call passed through.
 
@@ -156,7 +192,7 @@ nothing in this harness can assume fail-closed behavior from a broken hook.
 ## The other hook events, wiring freeze, and timeouts (3.17.2, second probe round)
 
 Observed on 2026-11-04 in **ZCode 3.17.2**, with a second probe script wired on
-`SessionStart`, `UserPromptSubmit`, `PermissionRequest` and `Stop` (behavior chosen by
+`SessionStart`, `UserPromptSubmit`, `PermissionRequest`, and `Stop` (behavior chosen by
 `ZCODE_PROBE_MODE` in the hook's command) alongside the first probe:
 
 - Allow + `updatedInput` on `PreToolUse` (a rewritten command handed back to the harness):
@@ -187,7 +223,7 @@ Observed on 2026-11-04 in **ZCode 3.17.2**, with a second probe script wired on
   earlier read taken before those replies had ended saw zero, which calls this event dead
   when it is not — check reply boundaries, not just the log, before concluding.) Each
   payload carries `stopHookActive`, `responseText`, `responsePreview`,
-  `last_assistant_message` and `toolCallCount`. Its action is not honored: an `exit 2`
+  `last_assistant_message`, and `toolCallCount`. Its action is not honored: an `exit 2`
   asking for one continuation produced no continuation across all four fires, and the
   second Stop hook's side effect — consuming the marker file armed at `SessionStart` —
   never appeared in any of them, while the first hook logged every dispatch.
@@ -214,7 +250,7 @@ Observed on 2026-11-04 in **ZCode 3.17.2**, with a second probe script wired on
 
 Derived for the mapping and the skill: `zcode.toml`'s `session_start = "SessionStart"` is
 live-evidenced as a real event name, but nothing exercised it in the session that carried
-the mapping; `UserPromptSubmit` exists as a raw event with no canonical slot in the schema.
+the mapping; `UserPromptSubmit` and `Stop` have canonical slots (`user_prompt_submit`, `stop`) since 2026-11-08; the mapping wires them, and the actions above stay unhonoured.
 And `new-mapping`'s live check must start the probing session **after** the hook config is
 wired: a session opened before the wiring cannot see it, which reads exactly like a broken
 mapping.

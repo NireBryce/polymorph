@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .canon import CLASSES, EVENTS
 from .resources import MAPPINGS_DIR
-from .validate import DELIVERIES, validate_mapping
+from .validate import DELIVERIES, REMOVED_KEYS, validate_mapping
 
 SCHEMA = 1
 BUILTIN_DIR = MAPPINGS_DIR
@@ -18,8 +18,7 @@ REPO_DIR = ".polymorph/basecamp/mappings"
 
 TOP_KEYS = {
     "schema", "name", "verified", "config_path", "format", "template",
-    "context_file", "skills_dir", "tools", "events", "capabilities",
-    "payload_in", "payload_out", "delivery",
+    "tools", "events", "capabilities", "payload_in", "payload_out", "delivery",
 }
 CAP_KEYS = {"ask", "post_event", "exit_2_blocks", "rewrites_input", "json_answers"}
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
@@ -36,8 +35,6 @@ class Mapping:
     format: str
     template: str
     verified: str | None = None
-    context_file: str | None = None
-    skills_dir: str | None = None
     tools: dict[str, tuple[str, ...]] = field(default_factory=dict)
     events: dict[str, str] = field(default_factory=dict)
     capabilities: dict[str, bool] = field(default_factory=dict)
@@ -59,6 +56,8 @@ def parse_mapping(raw: dict, source: str = "") -> Mapping:
     errs = validate_mapping(raw)
     if errs:
         raise MappingError(f"{source or 'mapping'}: " + "; ".join(errs))
+    for key in sorted(set(raw) & set(REMOVED_KEYS)):
+        raise MappingError(f"{source or 'mapping'}: {key}: {REMOVED_KEYS[key]}")
     _unknown(source or "mapping", raw, TOP_KEYS)
     if raw.get("schema") != SCHEMA:
         raise MappingError(f"{source}: schema must be {SCHEMA}, got {raw.get('schema')!r}")
@@ -84,7 +83,6 @@ def parse_mapping(raw: dict, source: str = "") -> Mapping:
     return Mapping(
         name=raw["name"], config_path=raw["config_path"], format=raw["format"],
         template=raw["template"], verified=raw.get("verified"),
-        context_file=raw.get("context_file"), skills_dir=raw.get("skills_dir"),
         tools=tools, events=dict(events), capabilities=dict(caps),
         payload_in=dict(raw.get("payload_in", {})),
         payload_out=dict(raw.get("payload_out", {})), delivery=delivery, source=source,

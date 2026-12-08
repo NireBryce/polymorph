@@ -12,12 +12,15 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
-from dataclasses import dataclass, field
+from collections.abc import Iterable
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from . import links as linkmod
 from .generate import generate
-from .inventory import Coverage, Gap, load_coverage, read_inventory
+from .inventory import Coverage, Gap, Inventory, load_coverage, read_inventory
+from .kinds import KINDS as ALL_KINDS, TRANSLITERATE
+from .reader_claude import SETTINGS
 from .links import Link
 
 MANIFEST = ".polymorph/basecamp/loadout.toml"
@@ -129,17 +132,8 @@ def _loadout_lines(artifacts: list[Artifact], links: list[Link] = ()) -> str:
     return "\n".join(out)
 
 
-def equip(repo: str | Path = ".", harness: str = "", dry_run: bool = False,
-          gitignore: bool = False, make_links: bool = True) -> EquipResult:
-    if not harness:
-        raise EquipError("equip needs --harness NAME")
-    repo = Path(repo).resolve()
-    result = EquipResult(harness=harness, dry_run=dry_run)
-
-    generated = generate(repo, [harness], check=dry_run)
-    if not generated:
-        raise EquipError(f"nothing to equip for {harness!r}: no targets (is {harness} in .polymorph/basecamp/config.toml, or pass artifact mapping?)")
-    target_result = generated[0]
+def _write_hook_config(repo: Path, harness: str, target_result, dry_run: bool, result: EquipResult) -> None:
+    """Record the hook config `generate` wrote (or would write) and pin it in the manifest."""
     if target_result.undecided:
         result.not_written = [target_result.path]
         result.undecided = len(target_result.undecided)
@@ -156,7 +150,7 @@ def equip(repo: str | Path = ".", harness: str = "", dry_run: bool = False,
                 mapping = load_mapping(harness, repo)
                 mapping_source = Path(mapping.source)
                 new_artifact = Artifact(harness=harness, path=target_result.path, hash=_sha256(dest),
-                                        source=f"generated from .agents/settings.json via mapping {harness}",
+                                        source=f"generated from {SETTINGS} via mapping {harness}",
                                         mapping_path=str(mapping_source), mapping_hash=_sha256(mapping_source))
                 # every harness's entries stay; this run replaces only its own artifact's
                 kept = [artifact for artifact in manifest_entries(repo)
@@ -165,7 +159,48 @@ def equip(repo: str | Path = ".", harness: str = "", dry_run: bool = False,
                 write_manifest(repo, [*kept, new_artifact], manifest_links(repo))
                 result.manifest_written = True
 
-    inventory = read_inventory(repo)
+
+def selected_kinds(kinds: Iterable[str] | None) -> tuple[str, ...]:
+    """The kind names a run covers: every kind when `kinds` is None, else the names given."""
+    known = tuple(kind.name for kind in ALL_KINDS)
+    if kinds is None:
+        return known
+    chosen = tuple(dict.fromkeys(kinds))
+    if not chosen:
+        raise EquipError("--kinds needs at least one kind: " + ", ".join(known))
+    for name in chosen:
+        if name not in known:
+            raise EquipError(f"unknown kind {name!r}; kinds are: " + ", ".join(known))
+    return chosen
+
+
+def _only(inventory: Inventory, chosen: tuple[str, ...]) -> Inventory:
+    """`inventory` with every kind outside `chosen` emptied, so links and gaps skip it."""
+    return replace(inventory, **{name: () for name in vars(inventory) if name not in chosen})
+
+
+def equip(repo: str | Path = ".", harness: str = "", dry_run: bool = False,
+          gitignore: bool = False, make_links: bool = True,
+          kinds: Iterable[str] | None = None) -> EquipResult:
+    """Equip one harness. `kinds` limits the run: the hook config is written only when a
+    transliterate kind (settings, hooks) is among them, and links and gaps cover only them."""
+    if not harness:
+        raise EquipError("equip needs --harness NAME")
+    chosen = selected_kinds(kinds)
+    repo = Path(repo).resolve()
+    result = EquipResult(harness=harness, dry_run=dry_run)
+
+    writes_hook_config = any(kind.treatment == TRANSLITERATE and kind.name in chosen for kind in ALL_KINDS)
+    target_result = None
+    if writes_hook_config:
+        generated = generate(repo, [harness], check=dry_run)
+        if not generated:
+            raise EquipError(f"nothing to equip for {harness!r}: no targets (is {harness} in .polymorph/basecamp/config.toml, or pass artifact mapping?)")
+        target_result = generated[0]
+    if target_result is not None:
+        _write_hook_config(repo, harness, target_result, dry_run, result)
+
+    inventory = _only(read_inventory(repo), chosen)
     coverage: Coverage | None = load_coverage(harness, repo)
     result.coverage_known = coverage is not None
     if coverage is not None and make_links:
@@ -179,7 +214,7 @@ def equip(repo: str | Path = ".", harness: str = "", dry_run: bool = False,
             if result.linked:
                 record_links(repo, result.linked)
                 result.manifest_written = True
-                inventory = read_inventory(repo)
+                inventory = _only(read_inventory(repo), chosen)
     if coverage is not None:
         from .inventory import KINDS, gaps as compute_gaps
 
@@ -202,7 +237,7 @@ def equip(repo: str | Path = ".", harness: str = "", dry_run: bool = False,
 
     result.posture = _posture(repo)
     if result.posture == "contributor" and (result.written or result.unchanged):
-        result.gitignore_suggested = [target_result.path] if target_result.path else []
+        result.gitignore_suggested = [target_result.path] if target_result and target_result.path else []
         if gitignore and not dry_run:
             gitignore_path = repo / ".gitignore"
             current = gitignore_path.read_text() if gitignore_path.is_file() else ""

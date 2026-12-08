@@ -1,7 +1,7 @@
 ---
 name: ship
 description: How to land work through a branch, a PR, one confirmation, the merge, and deleting the branch.
-when_to_use: A bare "push", "ship it", "land this" or "merge this" -- any ask to get changes onto experimental or main.
+when_to_use: A bare "push", "ship it", "land this", or "merge this" -- any ask to get changes onto experimental or main.
 ---
 
 # Landing work
@@ -44,11 +44,13 @@ just preflight
 ```
 
 If it passed locally and CI is red, the step it missed belongs in
-`preflight` too (CI runs only that recipe).
+`preflight` too (CI runs only that recipe). Without `just` installed,
+`python3 scripts/run_recipe.py preflight` runs the same recipe from the
+justfile; any recipe below runs the same way.
 
 ## 1. Branch, commit, open the PR
 
-In your own worktree (skill `use-a-worktree`):
+In your own worktree (skill `use-a-worktree`).
 
 ```sh
 git switch -c feat/<thing> origin/experimental
@@ -64,7 +66,8 @@ git push -u origin feat/<thing>
 gh pr create --base experimental --title "<subject>" --body-file <file>
 ```
 
-- Branch and first line start with `feat/`, `fix/`, `docs:`, `chore:`.
+- The branch name starts `feat/`, `fix/`, `docs/`, or `chore/`; the commit
+  subject starts `feat:`, `fix:`, `docs:` or `chore:`.
 - The message says what this commit contains. Use a quoted heredoc or a
   file so backticks are not executed.
 - PR body in the sections of `.github/PULL_REQUEST_TEMPLATE.md`. If an
@@ -72,7 +75,19 @@ gh pr create --base experimental --title "<subject>" --body-file <file>
   agent" goes at the top, before "What changed", and again at the
   bottom; a generated-by footer the harness injects counts as the
   bottom one.
+- `Closes #N` (or `Fixes`, `Resolves`) for each issue the PR resolves,
+  `Refs #N` for one it only touches. `ship-land` closes the `Closes` ones
+  after the merge (step 3).
 - Say which rung you reached (unit tests, ran the CLI, live harness).
+- When the change involved choices the user did not ask for, list them
+  under "Choices I made that the user didn't ask for" (AGENTS.md, "Before
+  calling it done").
+- End the body, before the bottom disclosure, with `## Risk and impact`:
+  a risk and an impact out of 10, one line of reason each, on the scale
+  in `wiki/risk-and-impact.md`.
+- Before `gh pr create`, run `python3 scripts/no_faces.py message
+  <body-file>`: kaomoji and text faces stay in the chat (AGENTS.md,
+  "Writing"). It exits 1 and names the line when it finds one.
 
 ## 2. Wait for CI, then ask
 
@@ -81,10 +96,14 @@ just ci-wait <n>
 ```
 
 It prints `<sha7> <status> <conclusion>` and the PR's mergeStateStatus, and
-exits 0 only when the run on the PR's current head succeeded and the PR is
-`CLEAN`. Read the exit status before going on. A red check: `gh run view
+exits 0 only when the PR head GitHub reports is the branch's tip on `origin`,
+the run on it succeeded, and the PR is `CLEAN`. Right after a push GitHub can
+still report the previous head; `ci-wait` waits until it catches up (issue
+#112). Read the exit status before going on, and keep comparing the printed
+`<sha7>` with `git rev-parse --short HEAD` as a backstop: the check is against
+the remote tip, so a commit you have not pushed is not covered. A red check: `gh run view
 <run> --log-failed`, fix, push, wait again. When it exits 0, show the title,
-URL, commit list and diff stat, and ask the one combined question. If it
+URL, commit list, and diff stat, and ask the one combined question. If it
 does not, leave the PR open, say so, and stop.
 
 ## 3. Merge, then delete -- on yes only
@@ -96,14 +115,21 @@ just ship-land <n> --allow-base experimental
 It re-checks what `ci-wait` checks and refuses otherwise, and refuses a PR from
 another repository, with a protected head branch (`main`, `master`,
 `experimental`, the default branch) or with a base other than the default branch
-(`--allow-base BRANCH` for a stacked PR), all before merging. It merges with
+(so every per-task PR onto `experimental` passes `--allow-base experimental`;
+a stacked PR passes its base the same way), all before merging. It merges with
 `--rebase` (one commit) or `--merge` (several, each message kept), pinned
 with `--match-head-commit` to the head it checked, then fast-forwards the
 local base branch, removes a worktree on the branch, and deletes the local
 branch (`-D` only if it is exactly the verified head) and the remote branch (kept
 while another open PR is based on it; one already gone counts as done). Run it from
 a checkout other than the worktree being removed; it refuses otherwise. It
-prints each step. A failed merge deletes nothing; report it.
+prints each step. A failed merge deletes nothing; report it. Afterwards,
+`git status -sb` before the next commit: the checkout may now sit on the
+landing branch, and the next change gets a new branch first.
 
-It closes no issues. Close the ones the PR resolves by hand and say so; a
-closing keyword in a commit or PR body is not how this repo does it.
+After the merge it closes each issue the PR body names with `Closes`, `Fixes`,
+or `Resolves #N`, with a comment naming the PR and the merge commit, and
+leaves one already closed alone; `Refs #N` closes nothing. GitHub acts on
+those keywords only for a PR into the default branch (`main`), so for work
+landing on `experimental` the script does it. Report what it closed, and
+anything it printed as NOT closed.

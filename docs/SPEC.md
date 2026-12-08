@@ -21,7 +21,7 @@ out; no control flow in mappings. Python 3.11+, stdlib only (`tomllib`, `json`, 
 ```python
 @dataclass(frozen=True)
 class Hook:
-    event: str          # "session_start" | "pre_tool" | "post_tool"
+    event: str          # "session_start" | "pre_tool" | "post_tool" | "stop" | "user_prompt_submit"
     classes: tuple[str, ...]   # subset of shell, edit, read, mcp, other; () = all (session_start)
     script: str         # path relative to repo root, must resolve under hooks_dir
     timeout: int | None
@@ -37,7 +37,18 @@ Claude reader: matcher regex `Bash`->shell, `Edit|Write|MultiEdit`->edit,
 are reported in `unmapped`, never dropped silently. A script outside `.agents/hooks/`
 (after `realpath`) is refused with an error. The resolved script path is embedded in
 generated command lines, so it may contain only plain path characters; quotes, whitespace,
-`$`, backticks or other shell metacharacters are refused with an error.
+`$`, backticks, or other shell metacharacters are refused with an error.
+
+Events. The canonical events are `session_start`, `pre_tool`, `post_tool`, `stop`, and
+`user_prompt_submit` (Claude's `SessionStart`, `PreToolUse`, `PostToolUse`, `Stop`,
+`UserPromptSubmit`). The last three have no tool class, so a hook on them is always for
+all and a matcher on them is ignored. This list is where it stands, not a limit: further
+events, such as `PermissionRequest` (seen once under ZCode, with no known trigger beyond
+question prompts), are added when a harness's behaviour for them is observed, and until
+then a Claude settings entry for one is reported as `unmapped`. Adding an event is a
+schema change; see skill `change-the-schema`. A harness that has an event but does not
+honour its answer (ZCode's `Stop` and `UserPromptSubmit`) still maps it: the mapping
+header says what is unhonoured, and the hook runs for its side effects only.
 
 ## Mapping file (TOML, `schema = 1`)
 
@@ -49,8 +60,6 @@ config_path = ".zcode/config.json"
 format = "json"
 template = "claude-like"                   # shipped writer: claude-like (hooks.enabled + hooks.events) or claude-settings (hooks.<Event>)
 delivery = "direct"                        # optional: "adapter" (default) or "direct"; see below
-context_file = "AGENTS.md"
-skills_dir = ".agents/skills"
 
 [tools]                 # class -> native tool names (str or list)
 shell = "Bash"
@@ -61,6 +70,8 @@ read  = ["Read", "Grep", "Glob"]
 session_start = "SessionStart"
 pre_tool = "PreToolUse"
 post_tool = "PostToolUse"
+stop = "Stop"
+user_prompt_submit = "UserPromptSubmit"
 
 [capabilities]
 ask = false             # exported as GUARD_ASK_ENFORCED=0/1
@@ -85,7 +96,7 @@ deny = { exit = 2, stderr = "{reason}" }
 `"direct"` emits just `"$CLAUDE_PROJECT_DIR/<script>"`, for a harness that already speaks the
 canonical protocol. It is only valid for an identity translation: `payload_out` empty and every
 `payload_in` value equal to the canonical Claude path (`tool_name`, `cwd`, `session_id`,
-`shell.command` and `edit.file_path` -> `tool_input.command`/`tool_input.file_path`,
+`shell.command`, and `edit.file_path` -> `tool_input.command`/`tool_input.file_path`,
 `read.file_path` -> `tool_input.file_path`, `read.path`/`read.pattern`/`read.glob` ->
 `tool_input.path`/`.pattern`/`.glob`). Any other `payload_in` key (including `extractor`) or
 a non-empty `payload_out` makes `delivery = "direct"` a validation error (`polymorph manage check`
@@ -94,11 +105,13 @@ evaluates itself, so the classed kinds must be the canonical names (`Bash`; `Edi
 `MultiEdit`; `Read`, `Grep`, `Glob`; `mcp__*`) -- a renamed tool would silently never match.
 `other` is unconstrained.
 
-Required: `schema`, `name`, `config_path`, `format`, `template` and the tables `[tools]`,
+Required: `schema`, `name`, `config_path`, `format`, `template`, and the tables `[tools]`,
 `[events]`, `[capabilities]` (all five keys), `[payload_in]`, `[payload_out]`; an empty table
-is valid. `generate`, `validate` and `check` apply the same rule (loading a mapping runs
+is valid. `generate`, `validate`, and `check` apply the same rule (loading a mapping runs
 `validate_mapping`), so a mapping missing one is refused by all three. Optional: `verified`,
-`context_file`, `skills_dir`, `delivery`.
+`delivery`. `context_file` and `skills_dir` were removed: a mapping that sets either is
+refused, and what a harness reads (memory files, skills) is said by its coverage table
+("Inventory and coverage tables").
 
 A classed `payload_in` key must be one of the canonical fields (`shell.command`,
 `edit.file_path`, `read.file_path`, `read.path`, `read.pattern`, `read.glob`); any other
@@ -107,7 +120,7 @@ top-level dotted path nothing in the canonical payload reads.
 
 A `payload_out.deny` or `payload_out.ask` entry must set `exit = 2`, the canonical block
 exit: the adapter defaults a missing exit to 0, which renders the answer as an allow, and
-no other code is documented to block. `allow`, `warn` and `remind` entries are unconstrained
+no other code is documented to block. `allow`, `warn`, and `remind` entries are unconstrained
 (they are not block claims).
 
 Expressions are dotted paths and `{placeholder}` substitution only; output is
@@ -123,10 +136,14 @@ post-call `decision:"block"`, or exit 2 with stderr.
 
 Adapter invocation: `python3 -m polymorph adapter --harness NAME [--mappings DIR] -- SCRIPT`.
 Sets `GUARD_*` capability env vars, runs the script with the canonical payload, maps the
-answer to native form. Translation failure => visible message (stderr + exit code the
-harness shows to the model) and NEVER a deny; never fail open silently. A hook answer
-polymorph cannot translate (an unknown decision shape) is such a failure too: visible,
-never a deny and never a silent allow. `ask` on a harness
+answer to native form. A fault (translation failure, bad payload, crashing or timed-out
+hook, unreadable mapping, usage error) fails closed by default: the call is blocked with a
+visible reason, rendered through the mapping's `payload_out.deny` route (else a JSON deny
+when `json_answers`, else exit 2 and stderr). `--fail-open` (or `fail_open` in
+`config.toml`, which `generate` writes into the command) is the opt-in other way: the call
+proceeds with a visible "NOT checked" message (a `systemMessage` with exit 0 when
+`json_answers`, else stderr with exit 1). Neither is silent. A hook answer polymorph cannot
+translate (an unknown decision shape) is such a fault too: never a silent allow. `ask` on a harness
 with `ask = false` is hardened to deny by the *hook* reading `GUARD_ASK_ENFORCED`, not by
 the adapter, so `validate` rejects any `payload_out.ask` entry on such a mapping.
 
@@ -134,10 +151,11 @@ the adapter, so `validate` rejects any `payload_out.ask` entry on such a mapping
 
 ```
 .polymorph/basecamp/
-  config.toml            # enabled = ["zcode", ...]  (targets to generate)
+  config.toml            # enabled = ["zcode", ...]  (targets to generate); fail_open = [...] (optional: targets whose adapter commands carry --fail-open)
   mappings/NAME.toml     # repo-local mapping; overrides a built-in of the same name, with a warning
   coverage/NAME.toml     # what one harness honours of the discover-and-report kinds; overrides built-in, with a warning
   decisions/NAME.toml    # answers to generation-time mismatches; see "Decisions"
+  hook-reads.toml        # fields a hook script reads beyond its tool classes' defaults; see "Decisions"
   loadout.toml           # equip's provenance manifest: per issued artifact its sha256, source, and the mapping-path + mapping-hash it was generated from; per made symlink its target
   generated/NAME/        # generated shims and plugin files (planned)
 ```
@@ -158,19 +176,21 @@ symlink targets only; file contents are never opened, and every found path is re
 nothing is dropped for lacking a `SKILL.md` or any other marker. What a harness honours of
 those kinds is data, not code: `coverage/NAME.toml`, schema 1, closed-world (an unknown key
 or kind is an error), with `load_mapping`'s lookup rules (the repo-local file overrides the
-built-in with a warning; an explicit dir must be the repo's, the built-in's or trusted). A
+built-in with a warning; an explicit dir must be the repo's, the built-in's, or trusted). A
 harness with no coverage table means nothing is known about it: the gap report claims
 nothing rather than claiming a gap. The gap report lists each provided path the table gives
 no way of honouring. A symlink whose resolved target is already honoured content is a
 pointer, not a gap (issue #31): a memory file the table names, or a path inside (or equal
 to) a directory the table honours for some kind -- `.claude/skills` -> `.agents/skills`
 when the table honours skills at `.agents/skills` -- is read by the harness through that
-other path, so it is not reported. A memory item is honoured only by resolving to a named
+other path, so it is not reported. So is a symlink into a transliterated kind's source
+(`.claude/settings.json` -> `.agents/settings.json`): every harness gets those settings
+and hooks through generate, never by reading the file. A memory item is honoured only by resolving to a named
 memory file; a real second copy stays `unlinked-copy`, and a symlink to anything else stays
 a gap. Owner: `inventory.py`.
 
 `adopt` converts a repo at rest into store-and-symlink form: it moves `AGENTS.md`,
-`CLAUDE.md`, `.agents/skills/`, `.claude/rules/` and `.agents/rules/` into the basecamp
+`CLAUDE.md`, `.agents/skills/`, `.claude/rules/`, and `.agents/rules/` into the basecamp
 store and replaces each original path with a relative symlink into it. It refuses a path
 that is already a symlink (reporting where it points), a path with uncommitted changes or ignored by git
 (`git status --porcelain --ignored`; a directory that is not a git worktree refuses everything), and
@@ -199,7 +219,7 @@ told from one the user made. `--no-links` on both commands skips this.
 (`[vault] unset`), and per-harness session markers (`[harness.NAME] exports`). Schema 1,
 closed-world like everything else. The key path is embedded in `GIT_SSH_COMMAND`, which
 git runs through a shell, so it may contain only plain path characters; exports are
-NAME=value with a plain variable name, and loader, interpreter and shell variables
+NAME=value with a plain variable name, and loader, interpreter, and shell variables
 (`PATH`, `LD_*`, `DYLD_*`, `NODE_OPTIONS`, `PYTHONPATH`, `BASH_ENV`, `GIT_SSH_COMMAND`, ...)
 are refused. `polymorph env` emits the contract as shell exports
 (a comment header, the key info line, the unsets, `GIT_SSH_COMMAND`, the harness's
@@ -207,7 +227,7 @@ exports, values shell-quoted); `--exec CMD` runs CMD under `sh -c` with the cont
 applied and exits with its status. A `--harness` name must appear in the host facts or
 resolve to a mapping.
 
-Emit-only: the key is referenced by path and its contents are never read, printed or
+Emit-only: the key is referenced by path and its contents are never read, printed, or
 moved; no file is written; there is no daemon. A missing harness section that a mapping
 backs is valid but emits no markers. Owner: `env.py`.
 
@@ -223,7 +243,7 @@ mappings from outside the repo's `.polymorph/basecamp/mappings/` or the built-in
 
 ```
 polymorph manage generate [--repo .] [--harness NAME ...] [--check] [--mappings DIR] [--trust-dir DIR ...]   # --check: exit 1 on drift
-polymorph adapter --harness NAME [--mappings DIR] [--trust-dir DIR ...] -- SCRIPT
+polymorph adapter --harness NAME [--mappings DIR] [--trust-dir DIR ...] [--fail-open] -- SCRIPT
 polymorph manage validate FILE.toml
 polymorph manage conformance [--harness NAME]
 polymorph manage check [--repo .] [--harness NAME ...] [--format text|json|sarif] [--strict]
@@ -287,8 +307,8 @@ note = "optional free text"
 
 Top-level keys are `schema` (must be 2) and `decisions`; unknown keys are errors. An entry has
 `choice` and `date` (`YYYY-MM-DD`) and may have `note`. The id is the hook script path relative
-to the repo root, a colon, the hook's canonical event (`session_start`, `pre_tool` or
-`post_tool`), a colon and the kind. One decision covers every hook of that script on that
+to the repo root, a colon, the hook's canonical event (`session_start`, `pre_tool`, `post_tool`, `stop`, `user_prompt_submit`, or
+`post_tool`), a colon, and the kind. One decision covers every hook of that script on that
 event that has that mismatch in that target. (Schema 1 ids had no event: one script
 registered under several events produced the same id for each, and one decision answered
 every event it was registered under, with `generate` recording only the first
@@ -298,7 +318,7 @@ To migrate a schema 1 file by hand: set `schema = 2`, then for each old `<script
 entry, find the events `.agents/settings.json` registers `<script>` under (the event keys
 whose matcher groups carry its command), map `SessionStart`/`PreToolUse`/`PostToolUse` to
 `session_start`/`pre_tool`/`post_tool`, and write one `[decisions."<script>:<event>:<kind>"]`
-per event with the same `choice`, `date` and `note`. A script registered under both tool
+per event with the same `choice`, `date`, and `note`. A script registered under both tool
 events becomes two entries, which is the point: they can now be decided separately. An id
 for an event the script is not registered under simply matches no mismatch and reads as
 `decision-stale`, not an error.
@@ -311,9 +331,14 @@ for an event the script is not registered under simply matches no mismatch and r
 
 Which fields a hook reads is modelled by tool class, not by scanning the script: `shell` reads
 `shell.command`, `edit` reads `edit.file_path` (an `extractor` counts), `read` reads any of
-`read.file_path`, `read.path`, `read.pattern`, `read.glob`; `mcp`, `other` and a hook with no
-class read none. `missing-field` is not checked for `delivery = "direct"` mappings, whose
-hooks get the Claude payload unchanged.
+`read.file_path`, `read.path`, `read.pattern`, `read.glob`; `mcp`, `other`, and a hook with no
+class read none. A guard that reads more says so in `.polymorph/basecamp/hook-reads.toml`
+(`schema = 1`; `[hooks."SCRIPT"]` with `reads = [...]`, each a canonical `payload_in` key such
+as `tool_response`, `cwd`, or `read.path`). The file is data, validated and never executed,
+and closed-world: an unknown key, an unknown field, or a script no registered hook uses is
+an error (`hook-reads-invalid`). A declared field the mapping's `payload_in` does not map
+raises the same `missing-field` question as a class field. `missing-field` is not checked for
+`delivery = "direct"` mappings, whose hooks get the Claude payload unchanged.
 
 Undecided means: `generate` writes nothing for that target, prints each item as a block
 
@@ -357,7 +382,7 @@ real ones. Invented fixtures would only restate the guess.
 ## polymorph manage check
 
 `polymorph manage check [--repo .] [--harness NAME ...] [--format text|json|sarif] [--strict]`
-(`check.py`). Static: never executes a hook script, a harness or the network; writes nothing.
+(`check.py`). Static: never executes a hook script, a harness, or the network; writes nothing.
 Finding: `{severity: error|warning|note, code, target|null, message, file|null}`.
 
 | Code | Severity | Fires when |
@@ -368,10 +393,13 @@ Finding: `{severity: error|warning|note, code, target|null, message, file|null}`
 | `mapping-unverified` | warning | mapping has no `verified` |
 | `mapping-untested-live` | note | every target: block semantics, ask enforcement unproven |
 | `direct-ask-unenforceable` | warning | a `delivery = "direct"` mapping sets `ask = false`: the hook runs bare, no adapter sets `GUARD_ASK_ENFORCED`, and the hardening claim is unobservable by the hook (#34) |
+| `direct-json-answers-ignored` | warning | a `delivery = "direct"` mapping sets `json_answers = false`: the harness ignores a hook's JSON deny or ask, so a guard answering JSON fails open there and only exit 2 blocks |
+| `hook-reads-invalid` | error | `hook-reads.toml` fails validation, or names a script no registered hook uses |
+| `fail-open-enabled` | warning | a target is listed under `fail_open` in `config.toml`: a guard fault lets the call proceed |
 | `exit2-unhonoured` | warning | an adapter mapping's `payload_out.deny`/`.ask` route renders as exit 2 while `exit_2_blocks` is false: the route relies on the one code the mapping itself says does not block (#49) |
 | `hook-outside-hooks-dir` | error | hook command is not a bare script resolving under `.agents/hooks/` |
 | `hook-missing` / `hook-not-executable` | error | script absent / lacks the execute bit |
-| `decision-undecided` | error | a hook needs an event, tool class or field the target lacks and no decision answers it |
+| `decision-undecided` | error | a hook needs an event, tool class, or field the target lacks and no decision answers it |
 | `decision-weakens-guard` | warning | an applied decision is `run-empty`, or a `substitute` whose event is not the hook's own |
 | `decision-stale` | warning | a decision id matches no mismatch now |
 | `decision-invalid` | error | the decision file or an entry fails validation |

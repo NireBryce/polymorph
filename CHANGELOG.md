@@ -8,28 +8,118 @@ changed and, from the first release that has users, how it breaks them.
 Changes since 0.0.1.dev0, including fixes from a review of it. Several break existing
 use; each entry that does says what breaks.
 
+- **`equip --kinds A,B`:** equip only some kinds. The hook config is written only when
+  `settings` or `hooks` is named; links and gaps cover only the kinds named. Without the
+  flag, `equip` does what it did.
+- **`context_file` and `skills_dir` removed from mappings (breaking):** both were validated
+  and never read; what a harness reads for memory and skills is its coverage table's job
+  (`src/polymorph/coverage/NAME.toml`). Breaks: a repository-local mapping that sets
+  either is refused by `generate`, `validate`, `check`, and `equip`, with a message naming
+  the coverage table; delete the two lines. The schema stays `1` (#123).
+- **One list of kinds:** the paths polymorph reads and moves (settings, hooks, skills,
+  rules, memory files, the `.claude` directory) now come from `KINDS` in
+  `src/polymorph/kinds.py` instead of separate constants in `inventory.py`, `adopt.py`,
+  and `reader_claude.py`. No output changes; `SKILLS_SOURCE`, `RULES_SOURCES`,
+  `MEMORY_FILES`, and `CLAUDE_DIR` are gone from `inventory.py` (breaks only code that
+  imported them).
+- **The adapter fails closed (breaking):** a fault (bad payload, crashing or timed-out
+  hook, unreadable or invalid mapping, usage error) used to let the call proceed with a
+  `NOT checked` message. It now blocks the call with `BLOCKED because the guard hook could
+  not run`, through the mapping's own deny route (else a JSON deny, else exit 2).
+  `--fail-open` on `polymorph adapter` restores the old behaviour, and `fail_open = [NAME]`
+  in `.polymorph/basecamp/config.toml` makes `manage generate` write the flag into that
+  target's commands. Breaks: any setup that relied on a broken guard letting calls
+  through now sees them blocked; a missing `python3 -m polymorph` is still the harness's
+  to report. New `check` warnings: `fail-open-enabled`, and `direct-json-answers-ignored`
+  (every `direct` mapping with `json_answers = false`, today `zcode`), so `check --strict`
+  now fails on a `zcode` target.
+- **Two more canonical events, `stop` and `user_prompt_submit`:** Claude's `Stop` and
+  `UserPromptSubmit` hooks used to be reported as `unmapped`. They now map to the
+  `claude` and `zcode` mappings (`gemini` has no such event: its hooks on them are
+  `no-event` questions) and are written into those targets' configs. Breaks: a repo
+  with such hooks and `zcode` enabled gets them written on the next `manage generate`
+  (`check` shows `generated-drift` until then), and a repo-local mapping without the new
+  `[events]` entries gets a `no-event` question per hook. ZCode dispatches both events but
+  honours no answer from either (observed 2026-11-04), so those hooks run for side
+  effects only. More events may follow; the list in SPEC "Canonical config" is where it
+  stands today.
+- **Hooks can declare the payload fields they read:** `.polymorph/basecamp/hook-reads.toml`
+  (new, optional). polymorph does not read hook scripts and modelled a hook's needs by tool
+  class only, so a guard reading `tool_response` or `cwd` went unnoticed on a mapping that
+  does not map it. A declared field the mapping lacks now raises the `missing-field`
+  question; a bad file is `hook-reads-invalid`. Breaks nothing unless you add the file.
+- **`limits.md` corrected:** it said the adapter does not validate mappings (it does) and
+  that `decisions/` is not built (it is).
+- **The bug-report issue form parses again:** an unquoted description held `: `, so
+  GitHub could not offer the form (blank issues are disabled). `just docs` now flags an
+  unquoted YAML value holding `: ` in `.github/` files and skill frontmatter. The form
+  gains an optional risk-and-impact field, and PR bodies and change-proposing issues end
+  with a risk and an impact out of 10 (`wiki/risk-and-impact.md`).
+- **`ship-land` closes the issues a PR resolves (issue 99):** after a confirmed merge,
+  `scripts/ship_land.py` closes each issue the PR body names with `Closes`, `Fixes`, or
+  `Resolves #N` (same repository only; an issue already closed is left alone) and comments
+  the PR and merge commit on it. GitHub acts on those keywords only for PRs into the default
+  branch, and work lands on `experimental`. Breaks: a PR body that used a closing keyword
+  for an issue it did not resolve now closes that issue at `ship-land`; use `Refs #N`.
+- **`scripts/run_recipe.py` runs justfile recipes without `just` (issue 98):**
+  `python3 scripts/run_recipe.py preflight` runs what CI runs. It reads the justfile and
+  refuses syntax beyond the subset the file uses; `self-check`'s inline script moved to
+  `scripts/self_check.py` so every recipe is in that subset.
+- **`ci-wait` waits for the pushed head (issue 112):** right after a push GitHub can still
+  report the previous commit as the PR head, and `ci-wait` exited 0 on that commit's green
+  run. It now compares the PR head with the branch's tip on `origin` (`git ls-remote`) on
+  every poll, or with `--expect-sha SHA`, and judges nothing while they differ. Breaks:
+  `ci-wait` and `ship-land` exit 2 when `git ls-remote origin` cannot be read, and a PR
+  head that never catches up times out instead of passing.
+- **The agent log is deactivated (T5):** `AGENTS.md` no longer tells sessions to log, and
+  skills `use-a-worktree` and `ship` drop their read, claim, abandon, and archive steps.
+  The tool, the vendored copy, skill `agent-log`, and `just agent-log-check` in
+  `preflight` stay. Reverting the change turns it back on.
+- **The agent log moved to its own repository, NireBryce/backchannel (T17, #111):**
+  `prototypes/agent-log/` and `tests/test_agent_log.py` are gone; the tool runs from
+  `vendor/backchannel/agent_log.py`, a copy of the commit `flake.lock` pins (new flake input
+  `backchannel`). `just vendor-backchannel` refreshes the copy after
+  `nix flake update backchannel`, and `checks.backchannel-vendored` fails `nix flake check`
+  while the copy and the pin disagree. Its style guide, stage 2 design, and tests live in
+  backchannel. Breaks: `python3 prototypes/agent-log/agent_log.py` no longer exists (use
+  `just agent-log` or `python3 vendor/backchannel/agent_log.py`); `nix flake check` now
+  fetches backchannel from GitHub.
+- **The agent log reads this repository's conventions from `.agent-log.toml` (T16):** the
+  archive path, the words that force the strict grammar, and the hint after a git-identity
+  rejection moved out of `prototypes/agent-log/agent_log.py`, which now holds only generic
+  defaults, so it can move to its own repository (#111). `--config FILE` names another
+  file. Breaks: without `.agent-log.toml` the tool archives to `agent-log/` and `check`
+  reads that; a bad file exits 2 before anything is written.
+- **Recipe arguments reach the tool unchanged:** the justfile pasted `{{args}}` into the
+  command unquoted, so the shell read an argument's quotes and `$(...)` first: an
+  apostrophe in a `just agent-log` entry broke the call, and a single-quoted `$(...)`
+  ran before the agent log's rule against it could see it. The justfile now starts with
+  `set positional-arguments` and passes `"$@"`; `scripts/run_recipe.py` does the same and
+  refuses any `{{ }}` in a recipe body. Breaks: a justfile recipe written with
+  `{{PARAM}}` is refused by `run_recipe.py` and by `tests/test_run_recipe.py`.
+
 - **Maintainer commands moved under `manage` (breaking):** `polymorph generate`, `check`,
-  `validate` and `conformance` are now `polymorph manage generate`, `manage check`, `manage
-  validate` and `manage conformance` (the new `adopt` lives there too); the old top-level
-  names are a usage error (exit 2). Breaks: every script, CI job and pre-commit hook that
-  calls the old names. `adapter`, `discover` and `capture` stay top-level, as do the new
-  `equip`, `inventory` and `env`. Hook configs written by an older `generate` call
+  `validate`, and `conformance` are now `polymorph manage generate`, `manage check`, `manage
+  validate`, and `manage conformance` (the new `adopt` lives there too); the old top-level
+  names are a usage error (exit 2). Breaks: every script, CI job, and pre-commit hook that
+  calls the old names. `adapter`, `discover`, and `capture` stay top-level, as do the new
+  `equip`, `inventory`, and `env`. Hook configs written by an older `generate` call
   `polymorph adapter`, which did not move. The `generated-drift` finding now names
   `polymorph manage generate`; it named the old command.
 - **`validate` refuses a deny that cannot block:** a mapping with no `payload_out.deny` and
   neither `json_answers` nor `exit_2_blocks` is rejected, because the adapter would have sent
   the deny as exit 0 (allow); the adapter now reports that case as "NOT checked". Breaks: `discover
   draft` output fails `validate` for this reason until the reviewer records how the harness
-  blocks. `payload_out` strings may use only `{reason}`, `{context}` and `{message}`; a typo
+  blocks. `payload_out` strings may use only `{reason}`, `{context}`, and `{message}`; a typo
   such as `{reasn}` used to pass validation and turn every deny into "NOT checked".
   The `check` code `deny-unenforceable` (issue #35), which warned about the same shape,
   is removed: such a mapping is now `mapping-invalid`, an error.
 - **Redacted discovery logs drop key names that are not plain names** (letters, digits, `_`,
   `-`): a file path used as a `tool_input` key became visible in `tool_input_keys` and the
   raw record. Such keys are now `<invalid key>`; `--full` is unchanged.
-- **`capture` keeps partial results:** Ctrl-C, SIGTERM or SIGHUP after some steps used to
+- **`capture` keeps partial results:** Ctrl-C, SIGTERM, or SIGHUP after some steps used to
   discard the log (and, without `--keep`, the scratch directory with it). It now writes
-  `report.md`, `summary.txt`, `draft.toml` and `log.jsonl` from what was logged, marking the
+  `report.md`, `summary.txt`, `draft.toml`, and `log.jsonl` from what was logged, marking the
   cut step `interrupted` and the rest `not run`, then exits with the signal's status.
 - **Review sweep, second pass:** `polymorph adapter` (the command `generate` writes into harness
   configs) now accepts `--timeout` and `--repo`, and hands its whole command line to the adapter,
@@ -41,13 +131,13 @@ use; each entry that does says what breaks.
   mentions `*** `). `check` reports malformed hook groups as `settings-invalid` instead of
   crashing. `equip` keeps other harnesses' entries in `loadout.toml` and reports an invalid
   `env.toml` instead of printing "no env.toml". Redacted discovery logs no longer keep raw
-  `event`, `tool_name` or `session_id` text under the alias keys; a value that is not a plain
+  `event`, `tool_name`, or `session_id` text under the alias keys; a value that is not a plain
   name or id is logged as `<invalid>`. `discover init` no longer removes another harness's
   logger whose name ends with its own. `generate` refuses an existing config that is not a JSON
   object; the reader refuses a hook `timeout` that is not above 0; `env.toml` `exports` must be
   a list; `adopt` refuses a gitignored file.
 - **Trusted-output refusals:** polymorph refuses to emit what it cannot guarantee. A hook
-  script whose resolved repo-relative path contains a quote, whitespace, `$`, a backtick or
+  script whose resolved repo-relative path contains a quote, whitespace, `$`, a backtick, or
   another shell metacharacter is refused by the reader (the path is embedded in generated
   command lines, where such a name could smuggle a second command). A mapping's `config_path`
   that resolves outside the repository -- through a symlinked component -- is refused for the
@@ -59,7 +149,7 @@ use; each entry that does says what breaks.
   `ask` route with `exit = 0`.
 - **Hardening follow-ups:** the deferred items from the same security pass. `env` refuses a
   `[key] path` with anything a shell would interpret (it is embedded in `GIT_SSH_COMMAND`,
-  which git executes through a shell) and refuses to export loader, interpreter or shell
+  which git executes through a shell) and refuses to export loader, interpreter, or shell
   variables (`PATH`, `LD_*`, `DYLD_*`, `NODE_OPTIONS`, `PYTHONPATH`, `BASH_ENV`, `IFS`,
   `GIT_SSH_COMMAND`, ...). Generated commands say `python3`, not `python` (a bare `python`
   on a python3-only system fails with exit 127 before polymorph runs, which harnesses read
@@ -82,7 +172,7 @@ use; each entry that does says what breaks.
   is the harness that needs them; ZCode reads `AGENTS.md` and `.agents/skills` itself.
 - **Gap report (breaking, experimental):** the report now compares the path a harness reads
   with where the repo keeps the file. Each gap carries a `reason`: `unsupported`, `no-link`
-  (Claude Code reads `CLAUDE.md`, `.claude/skills` and `.claude/rules`, and the repo has
+  (Claude Code reads `CLAUDE.md`, `.claude/skills`, and `.claude/rules`, and the repo has
   `AGENTS.md`, `.agents/skills`, `.agents/rules` with no link), `unlinked-copy` (both exist as
   separate real files or directories: drift) or `points-elsewhere`, and a `fix` text naming the
   link. `inventory --json` gains `reason`, `reads`, `fix`; `inventory.gaps()` takes the repo as
@@ -126,7 +216,7 @@ use; each entry that does says what breaks.
   idempotent `.gitignore` section. `--dry-run` writes nothing. The maintainer half is
   now a command group -- `polymorph manage generate|check|validate|conformance|adopt`
   (the old top-level names are gone); `equip`, `inventory`, `env`, `adapter`,
-  `discover` and `capture` stay top-level.
+  `discover`, and `capture` stay top-level.
 - **Decision ids gain the event dimension (breaking):** a decision id is now
   `<hook-script>:<event>:<kind>` and the decisions file schema is 2. Schema 1 ids had no
   event, so one script registered under two events fired the same mismatch id twice and a
@@ -160,7 +250,7 @@ use; each entry that does says what breaks.
   error and passed validation silently, the same fail-open shape issue #35 closed for a
   missing entry. `validate` now requires the explicit `exit = 2`, so the adapter (which
   re-validates at load) refuses such a mapping with a visible NOT-checked fault instead.
-  `allow`, `warn` and `remind` entries are unconstrained.
+  `allow`, `warn`, and `remind` entries are unconstrained.
 - **Provenance values match as a whole string (found in review):** a trailing newline
   slipped past the `--plugin-version`/`--location` safe-value pattern (a `$` anchor also
   matches before one); the check now uses `fullmatch`, and such a value records as
@@ -237,9 +327,9 @@ First state of the project. Python 3.11+, standard library only.
 - **`generate`:** writes JSON hook configs using the `claude-settings` and `claude-like`
   templates, with `--check` for drift. Lookup of mappings from the repo's
   `.polymorph/basecamp/mappings/` overrides the built-in ones with a warning.
-- **`check`:** static analysis with stable finding codes; text, JSON and SARIF 2.1.0 output;
+- **`check`:** static analysis with stable finding codes; text, JSON, and SARIF 2.1.0 output;
   `--strict`.
-- **Decisions:** a hook that needs an event, tool class or payload field the target lacks is
+- **Decisions:** a hook that needs an event, tool class, or payload field the target lacks is
   an undecided item until `.polymorph/basecamp/decisions/NAME.toml` answers it. `generate`
   writes nothing for that target and exits 3 (it used to skip and report, exit 0); `check`
   gains `decision-undecided`, `decision-weakens-guard`, `decision-stale`, `decision-invalid`
@@ -255,11 +345,11 @@ First state of the project. Python 3.11+, standard library only.
 - **`capture`:** `polymorph capture --harness NAME` runs the discovery procedure itself:
   scratch directory, logger installed by a shipped driver (`opencode`; `claude`, blocked until confirmed live),
   fixed steps through the harness's headless mode, then `summary.txt`, `draft.toml`,
-  `report.md` and `log.jsonl`, and cleanup. It spends tokens, so nothing runs without a typed
+  `report.md`, and `log.jsonl`, and cleanup. It spends tokens, so nothing runs without a typed
   `yes` after a cost warning (`--yes` still prints a notice; a non-interactive stdin without it
-  refuses). The harness runs with `PATH`, `HOME` and `XDG_*` only. Acceptance for issue 16, as
+  refuses). The harness runs with `PATH`, `HOME`, and `XDG_*` only. Acceptance for issue 16, as
   met so far: the stub-harness tests cover confirmation, cancel, cleanup, timeouts, Ctrl-C,
-  scratch-only writes and the environment; it has not been run against a real harness.
+  scratch-only writes, and the environment; it has not been run against a real harness.
   `--print-prompts` prints the manual prompt kit. README gains "Cost and responsibility".
 - **`capture` and signals:** SIGTERM and SIGHUP now run the same cleanup as Ctrl-C (kill the
   harness's process group, remove the scratch directory) and exit 143 and 129; the previous
@@ -281,11 +371,11 @@ First state of the project. Python 3.11+, standard library only.
   example in `docs/examples/` gains the matching `POLYMORPH_ENV` constant. The JavaScript was
   not run (no node in the tests); the tests read the rendered text.
 - **`ship-land` refusals:** before merging it now refuses a PR whose head is in another
-  repository, whose head branch equals the base or is `main`, `master`, `experimental` or the
+  repository, whose head branch equals the base or is `main`, `master`, `experimental`, or the
   repo's default branch, or whose base is not the default branch (`--allow-base BRANCH` for a
   stacked PR). The local branch is deleted with `-d`, or `-D` only when it is exactly the
   verified head; the remote branch is kept while another open PR is based on it.
-- **`discover` event names:** names may contain `.`, `-` and `:` (OpenCode sends
+- **`discover` event names:** names may contain `.`, `-`, and `:` (OpenCode sends
   `execute.before`, `execute.after`, `session.created`); the draft guesses `pre_tool` and
   `post_tool` from a trailing `before` / `after`, marked `guessed from name`, lists other
   observed names in a comment under `[events]`, and `summary` shows the real names. Mapping
@@ -298,9 +388,9 @@ First state of the project. Python 3.11+, standard library only.
   log lines carry `schema: 1` (older lines still read). Call and message ids that look like
   ids are now logged verbatim so pairing works.
 - **Docs:** `docs/observed-opencode.md` (what a live OpenCode v2.0.32 capture showed, with
-  documented, binary-only and untested claims kept apart) and an example discovery plugin.
+  documented, binary-only, and untested claims kept apart) and an example discovery plugin.
 - **Report path:** a `report-harness` agent skill and a Harness report issue form.
-- **Docs:** getting started, concepts, writing a mapping, CLI reference, discovery, CI and
+- **Docs:** getting started, concepts, writing a mapping, CLI reference, discovery, CI, and
   limits.
 - Packaging: a Nix flake and `pyproject.toml`. Built-in mappings and fixtures are package
   data under `src/polymorph/`, so a plain `pip install .` works.

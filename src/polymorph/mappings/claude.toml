@@ -13,8 +13,6 @@ config_path = ".claude/settings.json"
 format = "json"
 delivery = "direct"   # speaks the canonical protocol: hooks run bare, no adapter
 template = "claude-settings"
-context_file = "CLAUDE.md"
-skills_dir = ".claude/skills"
 
 [tools]
 shell = "Bash"
@@ -25,6 +23,8 @@ read = ["Read", "Grep", "Glob"]
 session_start = "SessionStart"
 pre_tool = "PreToolUse"
 post_tool = "PostToolUse"
+stop = "Stop"
+user_prompt_submit = "UserPromptSubmit"
 
 [capabilities]
 ask = true

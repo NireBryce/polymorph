@@ -1,7 +1,7 @@
 ---
 name: port-agent-tooling
 description: Decide which agent tooling from another repo is worth porting into this one, then port it without copying its nouns.
-when_to_use: Equipping this repo from another repo's skills, hooks, checks or conventions, or judging a recorded porting candidate.
+when_to_use: Equipping this repo from another repo's skills, hooks, checks, or conventions, or judging a recorded porting candidate.
 ---
 
 # Porting agent tooling
@@ -13,7 +13,7 @@ path-scoped rules, harness hooks and settings, git hooks, agent scripts, doc
 conventions, lessons logs, instruction-file sections — and judging a candidate
 already recorded for porting. Not for: transliterating this repo's own config
 for another harness (that is the tool's own job, `src/polymorph/`); reshaping
-this repo into store-and-symlink form (the `adopt` work, issue #24); writing a
+this repo into store-and-symlink form (`polymorph manage adopt`); writing a
 new skill from scratch (`new-skill`).
 
 ## Lineage
@@ -29,11 +29,15 @@ scanner is not vendored here; run it from a launchpad checkout.
 
 1. Inventory the sources. Launchpad's `inventory.py` gives per-item
    summaries, repo-noun counts, evidence (dates, `#N`, `§N`), couplings, and
-   what CI, git hooks or settings wire by path.
+   what CI, git hooks, or settings wire by path.
 2. Profile the target — for this repo: the basecamp store
    (`.polymorph/basecamp/`) holds canonical files and symlinks them to the
-   agent-facing paths; the checks are `just preflight`; its agents run in
-   Claude Code and ZCode, with hooks running through polymorph itself.
+   agent-facing paths; the checks are `just preflight`, and `just
+   self-check` fails on a new gap in this repo's own agent layout. Its agents
+   run in Claude Code and ZCode, which read `AGENTS.md` and the skills
+   through those symlinks. Its own hooks (`.agents/settings.json`,
+   `.agents/hooks/`) were ported from nixos-configs; `just guards-test`
+   holds their fixtures.
 3. Judge each candidate at the mechanism level — launchpad's generality test:
    restate the thing's purpose with every repo noun removed; what survives is
    the portable kernel. Group candidates by coupling (a skill and the check

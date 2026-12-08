@@ -1,0 +1,1 @@
+2026-12-08T18:34Z id=020afed406 wt=wt-ci-wait-stale-head kind=decision | ci-wait compares the PR head with git ls-remote on every poll, so a push during the wait is still followed

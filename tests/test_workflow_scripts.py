@@ -24,6 +24,12 @@ def runs(*pairs):
 
 PR_VIEW = ["gh", "pr", "view"]
 RUN_LIST = ["gh", "run", "list"]
+LS_REMOTE = ["git", "ls-remote"]
+
+
+def tip(sha, branch="feat/x"):
+    """`git ls-remote origin refs/heads/BRANCH` naming SHA as the branch's tip on the remote."""
+    return out(out=f"{sha}\trefs/heads/{branch}\n")
 
 
 def script(name, args, stubs, cwd=None):
@@ -32,8 +38,9 @@ def script(name, args, stubs, cwd=None):
 
 
 class CiWaitTests(unittest.TestCase):
-    def wait(self, scenario, *args):
-        s = Stubs(scenario)
+    def wait(self, scenario, *args, tips=(SHA,)):
+        # the remote tip of the PR branch; a scenario's own ls-remote rule comes first and wins
+        s = Stubs(scenario + [{"match": LS_REMOTE, "outputs": [tip(sha) for sha in tips]}])
         r = script("ci_wait.py", ["7", "--interval", "0", *args], s)
         return r, s
 
@@ -108,12 +115,68 @@ class CiWaitTests(unittest.TestCase):
     def test_follows_a_new_head_commit(self):
         r, s = self.wait([{"match": PR_VIEW, "outputs": [js(pr(sha=SHA, merge="BLOCKED")), js(pr(sha=NEW))]},
                           {"match": RUN_LIST + ["--commit", SHA], "outputs": [js(runs(("in_progress", None)))]},
-                          {"match": RUN_LIST + ["--commit", NEW], "outputs": [js(runs(("completed", "success")))]}])
+                          {"match": RUN_LIST + ["--commit", NEW], "outputs": [js(runs(("completed", "success")))]}],
+                         tips=(SHA, NEW))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue(r.stdout.startswith("1111111"))
 
+    # issue #112: right after a push, GitHub can still report the previous head as the PR's,
+    # with that head's green run; the branch's tip on the remote is already the new commit
+    def test_stale_pr_head_with_green_run_is_not_success(self):
+        r, s = self.wait([{"match": PR_VIEW, "outputs": [js(pr(sha=SHA)), js(pr(sha=NEW))]},
+                          {"match": RUN_LIST + ["--commit", SHA], "outputs": [js(runs(("completed", "success")))]},
+                          {"match": RUN_LIST + ["--commit", NEW], "outputs": [js(runs(("completed", "success")))]}],
+                         tips=(NEW,))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(r.stdout.startswith("1111111"), r.stdout)
+        self.assertIn("abcdef0", r.stderr)   # the stale head was seen and waited past, not hidden
+
+    def test_stale_pr_head_with_red_run_is_not_failure(self):
+        # a red run on the previous head says nothing about the pushed one
+        r, _ = self.wait([{"match": PR_VIEW, "outputs": [js(pr(sha=SHA, merge="UNSTABLE")), js(pr(sha=NEW))]},
+                          {"match": RUN_LIST + ["--commit", SHA], "outputs": [js(runs(("completed", "failure")))]},
+                          {"match": RUN_LIST + ["--commit", NEW], "outputs": [js(runs(("completed", "success")))]}],
+                         tips=(NEW,))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_pr_head_that_never_catches_up_times_out(self):
+        r, _ = self.wait([{"match": PR_VIEW, "outputs": [js(pr(sha=SHA))]},
+                          {"match": RUN_LIST, "outputs": [js(runs(("completed", "success")))]}],
+                         "--timeout", "0.2", tips=(NEW,))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("1111111", r.stderr)
+
+    def test_expect_sha_is_used_instead_of_the_remote_tip(self):
+        r, s = self.wait([{"match": PR_VIEW, "outputs": [js(pr(sha=SHA)), js(pr(sha=NEW))]},
+                          {"match": RUN_LIST, "outputs": [js(runs(("completed", "success")))]}],
+                         "--expect-sha", NEW[:7], tips=(SHA,))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(r.stdout.startswith("1111111"), r.stdout)
+        self.assertEqual([c for c in s.calls() if c[:2] == LS_REMOTE], [])
+
+    def test_expect_sha_that_is_not_hex_is_refused(self):
+        r, s = self.wait([{"match": PR_VIEW, "outputs": [js(pr())]},
+                          {"match": RUN_LIST, "outputs": [js(runs(("completed", "success")))]}],
+                         "--expect-sha", "HEAD", "--timeout", "0.2")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertEqual([c for c in s.calls() if c[:1] == ["gh"]], [])
+
+    def test_branch_missing_on_the_remote_fails_closed(self):
+        r, _ = self.wait([{"match": PR_VIEW, "outputs": [js(pr())]},
+                          {"match": RUN_LIST, "outputs": [js(runs(("completed", "success")))]},
+                          {"match": LS_REMOTE, "outputs": [out(rc=2)]}])
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("feat/x", r.stderr)
+
+    def test_remote_tip_is_read_for_the_pr_head_branch(self):
+        r, s = self.wait([{"match": PR_VIEW, "outputs": [js(pr())]},
+                          {"match": RUN_LIST, "outputs": [js(runs(("completed", "success")))]}])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(["git", "ls-remote", "origin", "refs/heads/feat/x"], s.calls())
+
     def test_default_target_is_current_branch(self):
         s = Stubs([{"match": ["git", "branch"], "outputs": [out(out="feat/x\n")]},
+                   {"match": LS_REMOTE, "outputs": [tip(SHA)]},
                    {"match": PR_VIEW, "outputs": [js(pr())]},
                    {"match": RUN_LIST, "outputs": [js(runs(("completed", "success")))]}])
         r = script("ci_wait.py", ["--interval", "0"], s)
@@ -123,8 +186,13 @@ class CiWaitTests(unittest.TestCase):
 
 def land_scenario(merge_out=None, trees="", merge_state="CLEAN", commits=2, delete=None, final="MERGED",
                   branch="feat/x", base="main", cross=False, default="main", branch_d=None,
-                  local_sha=SHA, other_prs=()):
+                  local_sha=SHA, other_prs=(), body="", issue_states=("OPEN",), close_out=None,
+                  remote_tip=SHA):
     return [
+        {"match": LS_REMOTE, "outputs": [tip(remote_tip, branch)]},
+        {"match": ["gh", "pr", "view", "7", "--json", "body"], "outputs": [js({"body": body})]},
+        {"match": ["gh", "issue", "view"], "outputs": [js({"state": state}) for state in issue_states]},
+        {"match": ["gh", "issue", "close"], "outputs": [close_out or out()]},
         {"match": ["gh", "pr", "view", "7", "--json", "commits"],
          "outputs": [js({"commits": [{}] * commits})]},
         {"match": ["gh", "pr", "view", "7", "--json", "state"], "outputs": [js({"state": final})]},
@@ -168,6 +236,7 @@ class ShipLandTests(unittest.TestCase):
         self.assertIn(["git", "push", "origin", "--delete", "feat/x"], calls)
         self.assertNotIn("--delete-branch", [a for c in calls for a in c])
         self.assertIn("closed no issues", r.stdout)
+        self.assertEqual([c for c in calls if c[:2] == ["gh", "issue"]], [])
 
     def test_single_commit_uses_rebase(self):
         r, calls = self.land(land_scenario(commits=1))
@@ -183,6 +252,12 @@ class ShipLandTests(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertEqual(self.gh_merge(calls), [])
         self.assertNotIn(["git", "push", "origin", "--delete", "feat/x"], calls)
+
+    def test_stale_pr_head_is_not_merged(self):
+        # issue #112: the PR head GitHub reports lags the branch's tip on the remote
+        r, calls = self.land(land_scenario(trees=TREES, remote_tip=NEW))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertEqual(self.gh_merge(calls), [])
 
     def test_failed_merge_deletes_nothing(self):
         r, calls = self.land(land_scenario(merge_out=out(1, err="head branch was modified")))
@@ -263,6 +338,53 @@ class ShipLandTests(unittest.TestCase):
         self.assertIn(["gh", "pr", "list", "--base", "feat/x", "--state", "open", "--json", "number"], calls)
         self.assertNotIn(["git", "push", "origin", "--delete", "feat/x"], calls)
         self.assertIn("open PR", r.stdout)
+
+
+    # -- closing the issues the PR resolves (issue 99) --------------------------------------
+    def issue_calls(self, calls, verb):
+        return [c[3] for c in calls if c[:3] == ["gh", "issue", verb]]
+
+    def test_closing_keywords_close_their_issues_after_the_merge(self):
+        body = "Closes #12\nRefs #13\nfixes: #14 and RESOLVED #12 again"
+        r, calls = self.land(land_scenario(body=body))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.issue_calls(calls, "close"), ["12", "14"])
+        merge_index = calls.index(self.gh_merge(calls)[0])
+        first_close = next(i for i, c in enumerate(calls) if c[:3] == ["gh", "issue", "close"])
+        self.assertLess(merge_index, first_close)
+        close_call = next(c for c in calls if c[:3] == ["gh", "issue", "close"])
+        self.assertEqual(close_call[4:7], ["--reason", "completed", "--comment"])
+        self.assertIn("#7", close_call[7])
+        self.assertIn("abcdef0", close_call[7])
+        self.assertIn("closed issue #12", r.stdout)
+        self.assertIn("closed issue #14", r.stdout)
+
+    def test_what_is_not_a_closing_keyword_closes_nothing(self):
+        body = "Refs #3. See other/repo#4. Closes other/repo#5. prefixes #6. closes#7 fixed it"
+        r, calls = self.land(land_scenario(body=body))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(self.issue_calls(calls, "close"), [])
+        self.assertIn("closed no issues", r.stdout)
+
+    def test_an_issue_already_closed_is_left_alone(self):
+        r, calls = self.land(land_scenario(body="Closes #12", issue_states=("CLOSED",)))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(self.issue_calls(calls, "close"), [])
+        self.assertIn("issue #12 already closed", r.stdout)
+
+    def test_a_failed_close_is_reported_and_fails_the_run(self):
+        r, calls = self.land(land_scenario(body="Fixes #12", close_out=out(1, err="permission denied")))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("issue #12 NOT closed: permission denied", r.stdout)
+        self.assertIn(["git", "push", "origin", "--delete", "feat/x"], calls)
+
+    def test_a_refused_or_failed_merge_closes_nothing(self):
+        for scenario in (land_scenario(body="Closes #12", merge_state="BEHIND"),
+                         land_scenario(body="Closes #12", merge_out=out(1, err="conflict")),
+                         land_scenario(body="Closes #12", final="OPEN")):
+            with self.subTest():
+                _, calls = self.land(scenario)
+                self.assertEqual([c for c in calls if c[:2] == ["gh", "issue"]], [])
 
 
 if __name__ == "__main__":

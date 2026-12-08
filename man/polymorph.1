@@ -14,9 +14,9 @@ polymorph manage conformance [\-\-harness HARNESS]
 .br
 polymorph manage adopt [\-\-repo REPO] [\-\-dry\-run] [\-\-no\-links]
 .br
-polymorph equip [\-\-repo REPO] \-\-harness HARNESS [\-\-dry\-run] [\-\-no\-links] [\-\-gitignore]
+polymorph equip [\-\-repo REPO] \-\-harness HARNESS [\-\-dry\-run] [\-\-no\-links] [\-\-gitignore] [\-\-kinds A,B]
 .br
-polymorph adapter \-\-harness HARNESS [\-\-mappings MAPPINGS] [\-\-trust\-dir TRUST_DIR ...] [\-\-repo REPO] [\-\-timeout TIMEOUT] script...
+polymorph adapter \-\-harness HARNESS [\-\-mappings MAPPINGS] [\-\-trust\-dir TRUST_DIR ...] [\-\-repo REPO] [\-\-timeout TIMEOUT] [\-\-fail\-open] script...
 .br
 polymorph inventory [\-\-repo REPO] [\-\-harness NAME ...] [\-\-json]
 .br
@@ -122,7 +122,7 @@ do not create the symlinks harnesses need (CLAUDE.md, .claude/skills, .claude/ru
 The onboarding run: write the loadout and report honoured surface, gaps and the env contract.
 .PP
 .nf
-polymorph equip [\-\-repo REPO] \-\-harness HARNESS [\-\-dry\-run] [\-\-no\-links] [\-\-gitignore]
+polymorph equip [\-\-repo REPO] \-\-harness HARNESS [\-\-dry\-run] [\-\-no\-links] [\-\-gitignore] [\-\-kinds A,B]
 .fi
 .TP
 .B \-\-repo REPO
@@ -139,11 +139,14 @@ report gaps only; do not create the symlinks this harness needs
 .TP
 .B \-\-gitignore
 contributor posture: append the marked regenerable\-artifacts section to .gitignore
+.TP
+.B \-\-kinds A,B
+equip only these kinds (settings, hooks, skills, rules, memory, claude_dir); the hook config is written only when settings or hooks is among them (default: every kind)
 .SS polymorph adapter
 Run a hook script through a harness adapter.
 .PP
 .nf
-polymorph adapter \-\-harness HARNESS [\-\-mappings MAPPINGS] [\-\-trust\-dir TRUST_DIR ...] [\-\-repo REPO] [\-\-timeout TIMEOUT] script...
+polymorph adapter \-\-harness HARNESS [\-\-mappings MAPPINGS] [\-\-trust\-dir TRUST_DIR ...] [\-\-repo REPO] [\-\-timeout TIMEOUT] [\-\-fail\-open] script...
 .fi
 .TP
 .B script
@@ -163,6 +166,9 @@ repository root (default: the nearest directory above the working directory with
 .TP
 .B \-\-timeout TIMEOUT
 seconds before the hook is killed (default 60); a killed hook is NOT checked, never a deny
+.TP
+.B \-\-fail\-open
+on an adapter or hook fault, let the call run with a NOT\-checked message (default: block it)
 .SS polymorph inventory
 The repo's discover\-and\-report surface and each harness's gaps.
 .PP
@@ -376,13 +382,13 @@ skip the remaining probe runs after this many seconds (default 300.0)
 .SH FILES
 .TP
 .I \&.agents/settings.json
-The Claude Code settings read by generate and check.
+The Claude Code settings read by manage generate and manage check.
 .TP
 .I \&.agents/hooks/
 Hook scripts. A hook must resolve under this directory.
 .TP
 .I \&.polymorph/basecamp/config.toml
-The harnesses generate writes for.
+The harnesses manage generate writes for.
 .TP
 .I \&.polymorph/basecamp/mappings/
 Repo\-local mappings; they override the built\-in ones with a warning.
@@ -407,12 +413,12 @@ Default directory for discover logs.
 Success.
 .TP
 .B 1
-Findings or drift (check, generate \-\-check), a refusal (adopt), a failed conformance run.
+Findings or drift (manage check, manage generate \-\-check), a refusal (manage adopt), a failed manage conformance run.
 .TP
 .B 2
 A usage error or an error in the input. The adapter never exits 2: its faults are reported as NOT checked.
 .TP
 .B 3
-generate has undecided items and wrote nothing for those targets.
+manage generate has undecided items and wrote nothing for those targets.
 .SH SEE ALSO
 docs/cli.md (what each command does), docs/usage.md (this page as Markdown), docs/SPEC.md (the contract).

@@ -11,7 +11,7 @@ from .exprs import placeholder_names
 
 EXTRACTORS = ["apply_patch_paths"]  # shipped registry; names only, code lives elsewhere
 CLASSES = ("shell", "edit", "read", "mcp", "other")
-EVENTS = ("session_start", "pre_tool", "post_tool")
+EVENTS = ("session_start", "pre_tool", "post_tool", "stop", "user_prompt_submit")
 CAPS = ("ask", "post_event", "exit_2_blocks", "rewrites_input", "json_answers")
 OUT_KINDS = ("allow", "deny", "ask", "warn", "remind")
 OUT_FIELDS = {"exit": int, "stdout": str, "stderr": str}
@@ -19,8 +19,16 @@ KNOWN_PLACEHOLDERS = {"reason", "context", "message"}
 
 REQUIRED = ("schema", "name", "config_path", "format", "template",
             "tools", "events", "capabilities", "payload_in", "payload_out")
-OPTIONAL = ("verified", "context_file", "skills_dir", "delivery")
+OPTIONAL = ("verified", "delivery")
 DELIVERIES = ("adapter", "direct")
+# Keys a mapping no longer takes, with where their information belongs now. Both were
+# validated and never read (#123); what a harness reads is its coverage table's job.
+REMOVED_KEYS = {
+    "context_file": "removed: the memory file a harness reads belongs in its coverage table "
+                    "(src/polymorph/coverage/NAME.toml, key memory)",
+    "skills_dir": "removed: where a harness reads skills belongs in its coverage table "
+                  "(src/polymorph/coverage/NAME.toml, key skills)",
+}
 # payload_in of a harness that speaks the Claude hook protocol unchanged; the only
 # translation `delivery = "direct"` may skip.
 IDENTITY_PAYLOAD_IN = CANON_PATHS
@@ -94,15 +102,18 @@ def validate_mapping(src: Any) -> list[str]:
     for k in REQUIRED:
         if k not in mapping:
             errs.append(f"missing required key {k!r}")
-    _unknown(errs, "top level", mapping, REQUIRED + OPTIONAL)
+    for key in sorted(set(mapping) & set(REMOVED_KEYS)):
+        errs.append(f"{key}: {REMOVED_KEYS[key]}")
+    _unknown(errs, "top level", {k: v for k, v in mapping.items() if k not in REMOVED_KEYS},
+             REQUIRED + OPTIONAL)
     if "schema" in mapping and (mapping["schema"] != 1 or isinstance(mapping["schema"], bool)):
         errs.append(f"schema must be 1, got {mapping['schema']!r}")
-    for k in ("name", "verified", "config_path", "format", "template", "context_file", "skills_dir"):
+    for k in ("name", "verified", "config_path", "format", "template"):
         if k in mapping and not isinstance(mapping[k], str):
             errs.append(f"{k} must be a string")
     if isinstance(mapping.get("name"), str) and not _NAME.match(mapping["name"]):
         errs.append(f"name {mapping['name']!r} must match [a-z][a-z0-9_-]*")
-    for k in ("config_path", "context_file", "skills_dir"):
+    for k in ("config_path",):
         value = mapping.get(k)
         if isinstance(value, str) and (value.startswith("/") or ".." in value.split("/") or _codey(value)):
             errs.append(f"{k} must be a plain relative path, got {value!r}")

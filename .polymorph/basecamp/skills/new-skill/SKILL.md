@@ -18,11 +18,12 @@ symlink into the store) or editing a skill's `description` or `when_to_use`.
 |---|---|
 | `description` | One sentence: what the skill does. No paths, no triggers. |
 | `when_to_use` | Short trigger phrases, one line. |
-| `## Applies to` (right after the H1) | The full trigger list, non-triggers and exceptions. Nothing lives only in `when_to_use`: other harnesses ignore it. |
+| `## Applies to` (right after the H1) | The full trigger list, non-triggers, and exceptions. Nothing lives only in `when_to_use`: other harnesses ignore it. |
 
 - Only the keys `name`, `description`, `when_to_use`; a misspelt key is
   silently ignored. `name` equals the directory name.
-- Plain YAML scalars: never open with a quote, no `: ` or ` #` inside.
+- Plain YAML scalars: never open with a quote, no `: ` or ` #` inside
+  (`just docs` flags both, as `[yaml]`).
 - Body: `## Applies to`, then the procedure. Use real paths and commands
   from this repo; point to the file that owns a fact instead of restating
   it (skill `docs-sync`).

@@ -1,3 +1,5 @@
+set positional-arguments
+
 # List the recipes
 default:
     @just --list
@@ -6,18 +8,28 @@ default:
 test:
     PYTHONPATH=src python3 -m unittest discover -s tests
 
+# The agent hook fixtures (.agents/hooks, .githooks): bash, jq and git against throwaway repos; about a minute
+guards-test:
+    python3 tests/hooks/test_guards.py
+
 # nix flake check: builds the package and runs the tests in the sandbox (git add new files first)
 check:
     nix flake check
 
-# Mechanical doc checks: skills listed, links resolve, every CLI subcommand documented, banner, no home paths
+# Mechanical doc checks: skills listed, links resolve, every CLI subcommand documented, banner, no home paths, YAML values YAML can parse
 docs:
     python3 tests/docs.py
 
-# Byte-compile, stdlib-only imports, no committed build output
+# Byte-compile, stdlib-only imports, no committed build output, no kaomoji or text faces, no new one-letter names
 lint:
     python3 -m compileall -q src tests scripts
     python3 tests/lint.py
+    python3 scripts/no_faces.py check
+    python3 scripts/short_names.py check
+
+# List every one-letter name (short-names list [PATH...]), or rewrite the shrink-only baseline (short-names update)
+short-names *args:
+    python3 scripts/short_names.py "$@"
 
 # Rewrite docs/usage.md and man/polymorph.1 from the real argparse parser
 reference:
@@ -31,45 +43,31 @@ reference-check:
 # failed fixture, or a new gap in this repo's own agent layout (the basecamp
 # store and its symlinks must stay fully honoured).
 self-check:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    for m in src/polymorph/mappings/*.toml; do
-        PYTHONPATH=src python3 -m polymorph manage validate "$m"
-    done
-    PYTHONPATH=src python3 -m polymorph manage conformance
-    # heredoc body lines carry the recipe indentation: just strips it before bash
-    # runs this, and an under-indented line is parsed as justfile syntax instead
-    PYTHONPATH=src python3 - <<'EOF'
-    import json, os, subprocess, sys
+    python3 scripts/self_check.py
 
-    env = dict(os.environ)
-    env["PYTHONPATH"] = "src"
-    r = subprocess.run([sys.executable, "-m", "polymorph", "inventory", "--repo", ".", "--json"],
-                       capture_output=True, text=True, env=env)
-    if r.returncode != 0:
-        print(r.stderr, file=sys.stderr)
-        sys.exit(r.returncode)
-    gaps = json.loads(r.stdout)["gaps"]
-    for g in gaps:
-        print(f"gap: {g['harness']} {g['kind']} {g['path']} ({g['reason']})", file=sys.stderr)
-    if gaps:
-        print(f"self-check: {len(gaps)} gap(s) in this repo's own agent layout; link or "
-              "restructure them, or change the expectation here deliberately", file=sys.stderr)
-        sys.exit(1)
-    print("self-check: shipped mappings valid, fixtures pass, inventory reports no gaps")
-    EOF
+# Add, read, archive, prune, flag or resolve agent-log entries (vendor/backchannel; style guide in NireBryce/backchannel); try `just agent-log read`
+agent-log *args:
+    python3 vendor/backchannel/agent_log.py "$@"
 
-# Everything CI runs
-preflight: test docs lint check self-check
+# Re-run the agent log's rules over the committed archive; fails on a bad line or an unresolved flag
+agent-log-check:
+    python3 vendor/backchannel/agent_log.py check
 
-# Point git at .githooks (pre-commit runs docs and lint)
+# Copy the agent log from the backchannel commit flake.lock pins into vendor/backchannel (--check: compare only); after nix flake update backchannel
+vendor-backchannel *args:
+    python3 scripts/vendor_backchannel.py "$@"
+
+# Everything CI runs. Without just: python3 scripts/run_recipe.py preflight
+preflight: test guards-test docs lint check self-check agent-log-check
+
+# Point git at .githooks (pre-commit runs docs and lint; commit-msg fixes the Claude trailer and refuses faces)
 install-hooks:
     git config core.hooksPath .githooks
 
 # Wait for CI on a PR's (or branch's) head commit; exit 0 only when it succeeded and the PR is CLEAN
 ci-wait *args:
-    python3 scripts/ci_wait.py {{args}}
+    python3 scripts/ci_wait.py "$@"
 
-# Merge a green PR pinned to its head, sync main, delete the branch and its worktree (closes no issues)
+# Merge a green PR pinned to its head, close the issues its body says it Closes, fast-forward its base branch, delete the branch and its worktree
 ship-land pr *args:
-    python3 scripts/ship_land.py {{pr}} {{args}}
+    python3 scripts/ship_land.py "$@"

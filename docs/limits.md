@@ -1,6 +1,6 @@
 # Limits
 
-polymorph is experimental, unvetted and sits on a safety path. This page lists what is not
+polymorph is experimental, unvetted, and sits on a safety path. This page lists what is not
 established, in plain terms, so you can decide how much to lean on it. Read it before you
 trust a generated hook config.
 
@@ -9,7 +9,7 @@ trust a generated hook config.
 ## What `check` does and does not tell you
 
 A clean `polymorph manage check` means: the hook scripts named in your settings exist, are
-executable and live under `.agents/hooks/`; each mapping is valid; the generated files on
+executable, and live under `.agents/hooks/`; each mapping is valid; the generated files on
 disk match what `generate` would write; the shipped fixtures replay.
 
 It does **not** mean:
@@ -51,7 +51,7 @@ and the safe default is `false`.
 | Mapping | `verified` | Basis |
 |---|---|---|
 | `claude` | absent | Hook files running under Claude Code with these field names, plus a captured session via t3code (see [observed-t3code.md](observed-t3code.md)) and a live VS Code session whose payloads matched `payload_in`. No deny seen to stop a call, so no `verified`. |
-| `zcode` | present | Comments in hook scripts that already run under ZCode (payload shape, `ask` treated as allow), plus two live probe rounds on 2026-11-04 (see [observed-zcode-session.md](observed-zcode-session.md)): exit 2 blocks, JSON answers are ignored, the post event fires, input rewrites are not honoured. `skills_dir` and `context_file` are best guesses. |
+| `zcode` | present | Comments in hook scripts that already run under ZCode (payload shape, `ask` treated as allow), plus two live probe rounds on 2026-11-04 (see [observed-zcode-session.md](observed-zcode-session.md)): exit 2 blocks, JSON answers are ignored, the post event fires, input rewrites are not honoured. What it reads for memory and skills is in `coverage/zcode.toml`. |
 | `gemini` | absent | A draft from an issue sketch. Every name is a guess. No fixtures. |
 
 Read the mapping's own header comment before relying on it; it states what is and is not
@@ -63,18 +63,24 @@ covered.
 
 - The adapter has run in unit tests and a hand-fed run, never as the command of a real
   harness. Discovery has not been run against a live harness by this repository's tests.
-- **The adapter fails open, visibly.** A malformed payload, a hook that crashes or prints
-  non-JSON, a 60 second timeout or an internal fault lets the tool call proceed and prints
-  `polymorph adapter: this tool call was NOT checked by the guard hook (...)`. That is
-  deliberate (never invent a deny), but it means a broken or missing polymorph install
-  silently removes the guard from the model's point of view unless the harness surfaces the
-  message. For an adapter-delivered hook, a failing `python -m polymorph` (not on `PATH`,
-  not importable) is the harness's problem to report, and the harness may treat it as
-  non-blocking.
-- The adapter reads the mapping as raw TOML without validating it. `check` and `validate`
-  do; run them.
-- `permissions` allow/deny rules, `attribution`, other top-level settings and hook events
-  other than SessionStart, PreToolUse and PostToolUse (such as `Stop`) are reported as
+- **The adapter fails closed by default, and not for every fault.** A malformed payload, a
+  hook that crashes or prints non-JSON, a 60 second timeout, or an internal fault blocks
+  the call with `polymorph adapter: this tool call was BLOCKED because the guard hook could
+  not run (...)`. Opting into `--fail-open` (or `fail_open` in `config.toml`) turns that
+  into a visible `NOT checked` message and lets the call run. Neither covers a fault before
+  the adapter starts: for an adapter-delivered hook, a failing `python -m polymorph` (not
+  on `PATH`, not importable) is the harness's problem to report, and the harness may treat
+  it as non-blocking, so a missing install can still remove the guard. Fail-closed also
+  rests on the harness honouring the block (exit 2 or a JSON deny), which only a live test
+  shows; see `json_answers` below.
+- **`direct` delivery has no fault handling at all.** The hook runs bare. On a harness with
+  `json_answers = false` (ZCode) a guard that denies with JSON runs the call anyway;
+  `check` reports `direct-json-answers-ignored`. Only exit 2 blocks there.
+- The adapter validates the mapping it loads (`validate_mapping`) and treats an invalid
+  one as a fault, but it re-reads the file at run time: `loadout-drift` shows a mapping
+  that changed after `equip`.
+- `permissions` allow/deny rules, `attribution`, other top-level settings, and hook events
+  other than SessionStart, PreToolUse, PostToolUse, Stop, and UserPromptSubmit (such as `PermissionRequest` or `Notification`) are reported as
   unmapped and not carried over. Another harness will not inherit your deny list.
 - `mcp` and `other` tool classes: no shipped mapping names tools for them. A hook scoped
   only to them is skipped for those targets and reported as a gap.
@@ -82,7 +88,6 @@ covered.
   are lost.
 - A mapping's `format` may validate as `toml` or `yaml`, but only `json` can be generated,
   and only with the `claude-settings` and `claude-like` templates.
-- `context_file` and `skills_dir` are recorded and validated but nothing uses them yet.
 - Hooks must be a single bare script path; commands with arguments are refused.
 
 ### Built-in memory
@@ -91,12 +96,12 @@ polymorph's output — and the loadouts the [loadout pivot plan](plan-loadout-pi
 proposes: sets of initial conditions meant to be loaded at every agent launch — is
 as-yet untested on agents whose harness has a built-in memory that persists across
 launches, and it probably never will be tested. Loading the same conditions at every
-launch can make such a memory accumulate, duplicate or contradict them, so the
+launch can make such a memory accumulate, duplicate, or contradict them, so the
 combination may cause adverse effects.
 
 **Not built**
 
-- `.polymorph/basecamp/decisions/` and `generated/`, code-generating targets, plugin
+- `.polymorph/basecamp/generated/`, code-generating targets, plugin
   packaging, and capability or timing notes beyond what payloads show.
 - Only a Claude Code reader exists. Canonical config comes from `.agents/settings.json`.
 
@@ -113,5 +118,5 @@ combination may cause adverse effects.
 
 [SPEC.md](SPEC.md) is the contract. Where the code does something it does not say:
 
-- The spec says fixtures cover deny, ask, warn and remind "for each mapping"; `gemini` has
+- The spec says fixtures cover deny, ask, warn, and remind "for each mapping"; `gemini` has
   none.

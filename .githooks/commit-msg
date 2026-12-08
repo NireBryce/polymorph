@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Enforces AGENTS.md's commit trailer, `Co-Authored-By: Claude`: the agent's
+# name, no model name, no email. Auto-corrects rather than rejecting: an
+# agent copies the model name from its system prompt and cannot verify it,
+# so the wrong shape is not one it could catch by re-reading the message.
+# 31 commits in this repo carried one before this hook (2026-12-08).
+#
+# Only trailers naming Claude are touched. Any other agent's trailer (same
+# shape, its own name) passes through untouched: no hook can tell which
+# agent wrote a commit. Existing commits keep their labels.
+#
+# The backstop, not the first line: .agents/settings.json sets Claude
+# Code's `attribution.commit` to the canonical trailer. CI runs
+# scripts/check_trailers.py over a PR's commits for clones that never ran
+# `just install-hooks`. The key match takes any capitalization, since
+# Claude Code's own default is `Co-authored-by: Claude <...>` (bracket
+# classes, not a case-insensitive flag: BSD sed has none).
+#
+# Ported from NireBryce/nixos-configs `.githooks/commit-msg` (2026-12-08).
+set -euo pipefail
+msg_file="$1"
+
+canonical="Co-Authored-By: Claude"
+pattern='^[Cc]o-[Aa]uthored-[Bb]y:[[:space:]]+Claude([[:space:]]+[^<]*)?([[:space:]]*<[^>]*>)?[[:space:]]*$'
+
+if grep -qE "$pattern" "$msg_file" && ! grep -qxF "$canonical" "$msg_file"; then
+    # Temp file + mv instead of sed -i: BSD sed's "-i -E" eats "-E" as the
+    # backup suffix.
+    tmp=$(mktemp "${msg_file}.XXXXXX")
+    sed -E "s/${pattern}/${canonical}/" "$msg_file" > "$tmp"
+    mv "$tmp" "$msg_file"
+    echo "commit-msg: corrected the Co-Authored-By trailer to the canonical form (agent name only -- no model name, no email)" >&2
+fi
+
+# Kaomoji and text faces belong in the chat transcript only (AGENTS.md,
+# "Kaomoji and emoji go in the transcript only"). Refused rather than
+# corrected: there is no safe rewrite of a face.
+repo_root="$(git rev-parse --show-toplevel)"
+if ! python3 "${repo_root}/scripts/no_faces.py" message "${msg_file}" >&2; then
+    echo "commit-msg: remove the face(s) above from the commit message" >&2
+    exit 1
+fi

@@ -49,6 +49,9 @@ def _parser() -> argparse.ArgumentParser:
                    help="report gaps only; do not create the symlinks this harness needs")
     equip_parser.add_argument("--gitignore", action="store_true",
                    help="contributor posture: append the marked regenerable-artifacts section to .gitignore")
+    equip_parser.add_argument("--kinds", default=None, metavar="A,B",
+                   help="equip only these kinds (settings, hooks, skills, rules, memory, claude_dir); "
+                        "the hook config is written only when settings or hooks is among them (default: every kind)")
 
     adapter_parser = sub.add_parser("adapter", help="run a hook script through a harness adapter")
     adapter_parser.add_argument("--harness", required=True, help="harness whose mapping translates the payload")
@@ -57,6 +60,8 @@ def _parser() -> argparse.ArgumentParser:
     adapter_parser.add_argument("--repo", default=None, help="repository root (default: the nearest directory above the working directory with .agents/)")
     adapter_parser.add_argument("--timeout", type=float, default=None,
                    help="seconds before the hook is killed (default 60); a killed hook is NOT checked, never a deny")
+    adapter_parser.add_argument("--fail-open", action="store_true",
+                   help="on an adapter or hook fault, let the call run with a NOT-checked message (default: block it)")
     adapter_parser.add_argument("script", nargs="+", help="after `--`: hook script (and args)")
 
     inventory_parser = sub.add_parser("inventory", help="the repo's discover-and-report surface and each harness's gaps")
@@ -307,7 +312,8 @@ def _cmd_env(args) -> int:
 def _cmd_equip(args) -> int:
     from .equip import equip
 
-    result = equip(args.repo, args.harness, args.dry_run, args.gitignore, not args.no_links)
+    kinds = None if args.kinds is None else [name.strip() for name in args.kinds.split(",") if name.strip()]
+    result = equip(args.repo, args.harness, args.dry_run, args.gitignore, not args.no_links, kinds)
     verb = "would write" if args.dry_run else "wrote"
     for path in result.written:
         print(f"[{result.harness}] {verb} {path}")
@@ -369,6 +375,8 @@ def _cmd_adapter(args) -> int:
         argv += ["--repo", args.repo]
     if args.timeout is not None:
         argv += ["--timeout", str(args.timeout)]
+    if args.fail_open:
+        argv += ["--fail-open"]
     for trust_dir_path in args.trust_dir:
         argv += ["--trust-dir", trust_dir_path]
     argv += ["--", *args.script]
