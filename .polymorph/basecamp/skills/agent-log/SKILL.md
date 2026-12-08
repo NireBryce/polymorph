@@ -1,14 +1,18 @@
 ---
 name: agent-log
 description: How to write and read the shared agent log, so agents in separate worktrees see each other's claims, work, decisions and dropped work.
-when_to_use: Starting work in a worktree, before editing paths another agent may hold, after a commit or a surprise, when dropping work, and when shipping.
+when_to_use: Deactivated since 2026-12-08 -- only when the user turns the agent log back on or asks about it, or a committed line in wiki/agent-log/ needs a flag.
 ---
 
 # The agent log
 
 ## Applies to
 
-Any session that changes files in a worktree of this clone. Not for
+**Deactivated since 2026-12-08** (task T5 in `docs/plan-next-phases.md`):
+sessions do not use the log unless the user turns it back on. "When
+something got through" below still applies to the committed archive.
+
+When active: any session that changes files in a worktree of this clone. Not for
 read-only questions, and not for per-tool-call tracing: one line per event.
 The style guide, the guards and the way to undo all of this are in
 backchannel's [style-guide.md](https://github.com/NireBryce/backchannel/blob/main/style-guide.md); the code is
