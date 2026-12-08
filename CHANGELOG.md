@@ -8,6 +8,11 @@ changed and, from the first release that has users, how it breaks them.
 Changes since 0.0.1.dev0, including fixes from a review of it. Several break existing
 use; each entry that does says what breaks.
 
+- **`context_file` and `skills_dir` removed from mappings (breaking):** both were validated
+  and never read; what a harness reads for memory and skills is its coverage table's job
+  (`src/polymorph/coverage/NAME.toml`). Breaks: a repository-local mapping that sets
+  either is refused by `generate`, `validate`, `check`, and `equip`, with a message naming
+  the coverage table; delete the two lines. The schema stays `1` (#123).
 - **One list of kinds:** the paths polymorph reads and moves (settings, hooks, skills,
   rules, memory files, the `.claude` directory) now come from `KINDS` in
   `src/polymorph/kinds.py` instead of separate constants in `inventory.py`, `adopt.py`,
