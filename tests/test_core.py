@@ -132,6 +132,22 @@ class MappingTests(Base):
             mapping.parse_mapping({"schema": 1, "name": "x", "config_path": "a", "format": "json",
                                    "template": "t", "events": {"nope": "X"}}, "x")
 
+    def test_removed_fields_rejected_with_where_they_went(self):
+        # context_file and skills_dir were validated but never read (#123); what a harness
+        # reads lives in its coverage table, so a mapping that still sets them is refused
+        from polymorph.validate import validate_mapping as validate
+        base = {"schema": 1, "name": "x", "config_path": "a", "format": "json", "template": "t",
+                "tools": {}, "events": {}, "payload_in": {}, "payload_out": {},
+                "capabilities": {"ask": False, "post_event": False, "exit_2_blocks": False,
+                                 "rewrites_input": False, "json_answers": True}}
+        self.assertEqual(validate(base), [])
+        for key, value in (("context_file", "AGENTS.md"), ("skills_dir", ".agents/skills")):
+            with self.subTest(key=key):
+                with self.assertRaisesRegex(MappingError, f"{key}.*coverage table"):
+                    mapping.parse_mapping({**base, key: value}, "x")
+                errors = validate({**base, key: value})
+                self.assertTrue(any(key in e and "coverage table" in e for e in errors), errors)
+
     def test_schema_checked(self):
         with self.assertRaises(MappingError):
             mapping.parse_mapping({"schema": 2, "name": "x"}, "x")

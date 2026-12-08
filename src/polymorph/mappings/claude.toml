@@ -13,8 +13,6 @@ config_path = ".claude/settings.json"
 format = "json"
 delivery = "direct"   # speaks the canonical protocol: hooks run bare, no adapter
 template = "claude-settings"
-context_file = "CLAUDE.md"
-skills_dir = ".claude/skills"
 
 [tools]
 shell = "Bash"

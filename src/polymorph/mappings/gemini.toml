@@ -1,12 +1,13 @@
 # DRAFT, unverified: written from the harness-support issue sketch, not from a
 # live Gemini CLI session. No `verified` field on purpose; the generator warns.
 # Every name below is a guess to be corrected by a harness report.
+# Gemini CLI is thought to read GEMINI.md; that belongs in a coverage table once a
+# harness report or its documentation records it (T15d in docs/plan-next-phases.md).
 schema = 1
 name = "gemini"
 config_path = ".gemini/settings.json"
 format = "json"
 template = "claude-like"
-context_file = "GEMINI.md"
 
 [tools]
 shell = "run_shell_command"
