@@ -14,7 +14,7 @@ Standard library only. Entries describe what happened, never what to do. A pushe
 
 | | Latency | Conflicts | A fresh clone needs | Force-push or deleted ref | Secret scanning sees it | A read needs the network |
 |---|---|---|---|---|---|---|
-| Per-agent refs `refs/agent-log/<agent>` | a push, then the next fetch | none: one writer per ref, every push is a fast-forward | a refspec `+refs/agent-log/*:refs/agent-log/*` | the ref vanishes; objects stay fetchable by sha on GitHub | unverified for custom refs; assume no | only to refresh |
+| Per-agent refs `refs/agent-log/<agent>` | a push, then the next fetch | none: one writer per ref, every push is a fast-forward | a refspec `+refs/agent-log/*:refs/agent-log/*` | the ref vanishes; objects stay fetchable by sha on GitHub | push protection: yes, refuses the push as for a branch (T6); scanning after a push: unverified | only to refresh |
 | One shared orphan branch | same | every agent races on one ref | nothing | one force-push erases everyone's log | probably yes | same |
 | git notes | same | one shared notes ref, same race, plus notes-merge | a refspec | same | probably no | same |
 | Issue or PR comments through `gh` | about a second per call | none | `gh` and auth | edit and delete exist, but edit history and notification emails keep the text | yes for public repositories, after posting | every read, and the rate limit applies |
@@ -65,7 +65,7 @@ Locks or leases. The comments transport, a service, notes, or an orphan branch. 
 ## Failure modes that could make this not worth building
 
 - **Forks.** Contributors who work from a fork cannot push to upstream refs, so coordination covers only people with write access.
-- **Leaks are permanent and public.** A secret that passes the gate is public for good, and GitHub's scanning may not look at custom refs (unverified, T6).
+- **Leaks are permanent and public.** A secret that passes the gate is public for good. GitHub push protection refuses a push to `refs/agent-log/*` that holds a secret type it knows (T6), but only where push protection is on, and only for the types it detects; a value outside those types is caught by the gate or not at all.
 - **Agents push without asking.** Left alone, they would push without a per-push confirmation, which cuts against the repository's one-confirmation rule; the first-sync prompt is the compromise.
 - **It may be the wrong problem.** If the agents are one person's sessions on one or two machines, a shared clone plus the single-clone log is cheaper.
 
@@ -75,4 +75,6 @@ In the agent log's own repository, not in polymorph: #111 decided (2026-12-08) t
 
 ## Unverified
 
-Everything about GitHub's behaviour above was reasoned from how git and GitHub work, not tested: whether secret scanning or push protection sees `refs/agent-log/*`, whether objects stay fetchable by sha after a ref is deleted, and what the rate limits do to a `sync` loop. T6 tests the first; the others stay listed here until someone tests them.
+Tested (T6, 2026-12-08, in a throwaway public repository with secret scanning and push protection on): a commit holding runtime-built fakes (a GitHub classic token with a valid checksum, and an AWS key id and secret) was refused with `GH013` both on a branch (the control) and on `refs/agent-log/probe`, naming the same three findings for each. Push protection therefore covers custom refs. A second fake token whose checksum used the other base62 alphabet order was not flagged on either ref, so detection depends on the format being valid, not on the ref.
+
+Still unverified, reasoned from how git and GitHub work: whether secret scanning raises an alert for a secret already in a custom ref when push protection did not refuse it (the T6 repository's push protection could not be turned off for the test: pushes were still refused after the repository setting was disabled, likely by the account-level setting), whether objects stay fetchable by sha after a ref is deleted, and what the rate limits do to a `sync` loop.

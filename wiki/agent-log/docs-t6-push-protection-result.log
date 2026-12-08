@@ -1,0 +1,2 @@
+2026-12-08T19:42Z id=aa861d1228 wt=wt-t6-result kind=decision | the push test ran on a public throwaway repository, since a private personal one has no scanning
+2026-12-08T19:42Z id=068f1365d5 wt=wt-t6-result kind=gotcha | push protection still refused pushes after the repository setting was turned off, so scanning after a push stayed untested
