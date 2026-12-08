@@ -110,12 +110,19 @@ fail: it is a standing reminder, not a result.
 ## `equip`
 
 ```
-polymorph equip --harness NAME [--repo .] [--dry-run] [--gitignore] [--no-links]
+polymorph equip --harness NAME [--repo .] [--dry-run] [--gitignore] [--no-links] [--kinds A,B]
 ```
 
 The onboarding run: one command that equips a harness and prints what it got. It
 composes the finished parts -- `manage generate`'s config files, the inventory's gap
 report, and the env contract -- then records provenance.
+
+`--kinds A,B` limits the run to some kinds (`settings`, `hooks`, `skills`, `rules`,
+`memory`, `claude_dir`; see [vocabulary](vocabulary.md)). The hook config is written only
+when `settings` or `hooks` is among them, since it is generated from both; links, the
+honoured surface, and gaps cover only the kinds named. `--kinds skills` links skills and
+reports skill gaps, and writes no hook config. An unknown kind is a usage error. The env
+contract and posture are reported either way.
 
 Output, per harness:
 

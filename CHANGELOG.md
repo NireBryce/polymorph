@@ -8,6 +8,9 @@ changed and, from the first release that has users, how it breaks them.
 Changes since 0.0.1.dev0, including fixes from a review of it. Several break existing
 use; each entry that does says what breaks.
 
+- **`equip --kinds A,B`:** equip only some kinds. The hook config is written only when
+  `settings` or `hooks` is named; links and gaps cover only the kinds named. Without the
+  flag, `equip` does what it did.
 - **`context_file` and `skills_dir` removed from mappings (breaking):** both were validated
   and never read; what a harness reads for memory and skills is its coverage table's job
   (`src/polymorph/coverage/NAME.toml`). Breaks: a repository-local mapping that sets
