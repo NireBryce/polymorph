@@ -12,9 +12,10 @@ chance of a leak without proving there is none.
 | `stage-2.md` | the design for sharing the log across machines and clones (not built; tasks T8 to T10 in [the plan](../../docs/plan-next-phases.md)) |
 | `style-guide.md` | the line format, what to write, the guards, what to do when something got through, and how to undo all of it |
 | `../../tests/test_agent_log.py` | its unit tests; they run in `just test` so the prototype does not rot |
+| `../../.agent-log.toml` | this repository's conventions: `archive_dir`, the `sensitive_words` that force the strict grammar, and the `identity_hint`; the code holds only generic defaults |
 
-The committed archive it writes is `wiki/agent-log/BRANCH.log`, with flags
-in `wiki/agent-log/flags/`. `just agent-log-check` (part of `just preflight`)
+The committed archive it writes is `wiki/agent-log/BRANCH.log` (`archive_dir`
+in `.agent-log.toml`), with flags in `wiki/agent-log/flags/`. `just agent-log-check` (part of `just preflight`)
 re-runs its rules over both.
 
 ## How it is built
@@ -49,12 +50,13 @@ each of these in the same change (skill `docs-sync`):
 | `wiki/agents-lessons-learned.md` | the row about a test hook that fixed the clock |
 | `justfile` | the `agent-log` and `agent-log-check` recipes, and `agent-log-check` in `preflight` |
 | `tests/test_run_recipe.py` | the preflight dependency list |
+| `.agent-log.toml` | the archive path, the sensitive words, and the identity hint for this repository |
 
 ## What it does not do
 
 - **Heuristic guards.** A short password written as a plain word passes, a
   short value next to the words `key` or `api` passes (those two are everyday
-  vocabulary here, so they do not force the strict grammar), and so does a value
+  vocabulary here, so `.agent-log.toml` leaves them out of `sensitive_words`), and so does a value
   in a path that exists. A line that mentions sops, a secret or
   a key is held to letters only, which blocks values but also blocks normal
   sentences with digits or slashes; rewrite them.
@@ -84,5 +86,9 @@ each of these in the same change (skill `docs-sync`):
   composable tool; polymorph keeps its skill, `AGENTS.md` rows, and `just`
   recipes. Tasks T16 (conventions into configuration) and T17 (the move) in
   [the plan](../../docs/plan-next-phases.md).
-- **Keep it extractable:** no imports from polymorph; the archive path and
-  the forbidden words belong in flags or a small config file, not in code.
+- **Extractable (T16, done):** no imports from polymorph, and this repository's
+  conventions live in `.agent-log.toml`; a test fails if the code names
+  polymorph, `wiki`, or "the user". Without that file the tool uses generic
+  defaults (archive in `agent-log/`), so `check` here would read an empty
+  archive and pass: a test in `tests/test_agent_log.py` pins the file's
+  `archive_dir` to `wiki/agent-log`.

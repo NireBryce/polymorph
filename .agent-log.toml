@@ -1,0 +1,14 @@
+# This repository's conventions for the agent log (prototypes/agent-log/README.md).
+# Data only: the tool matches these words literally and never runs anything from here.
+
+# where `archive` writes and `check` reads; committed with each PR
+archive_dir = "wiki/agent-log"
+
+# a line naming one of these is held to letters, spaces, '.', ',' and '-' (80 characters);
+# "key" and "api" are left out on purpose: they are everyday words in this repository
+sensitive_words = ["sops", "secret", "secrets", "vault", "credential", "credentials", "keyring",
+                   "password", "passwords", "passwd", "passcode", "passcodes", "passphrase",
+                   "passphrases", "pw", "token", "tokens", "pgp", "gpg"]
+
+# prose here names the person at the keyboard "the user" (AGENTS.md)
+identity_hint = "say 'the user'"

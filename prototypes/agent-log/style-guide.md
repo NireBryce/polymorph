@@ -106,9 +106,11 @@ plain file); an archived one goes through `flag` and `resolve --redact`.
 ## Options and exit codes
 
 Before the subcommand: `--log-dir DIR` (the live log; default the git common
-dir's `agent-log`), `--archive-dir DIR` (default `wiki/agent-log` in the repo
-root) and `--repo-root DIR` (where archived `paths=` must exist; default the git
-top level). Outside a git repository, pass all three and `--wt`. `read` also
+dir's `agent-log`), `--archive-dir DIR` (default: `archive_dir` from
+`.agent-log.toml` in the repo root, `wiki/agent-log` here; `agent-log` without
+the file), `--repo-root DIR` (where archived `paths=` must exist; default the git
+top level) and `--config FILE` (default `REPO_ROOT/.agent-log.toml`; a bad file
+is exit 2 before anything is written). Outside a git repository, pass all three and `--wt`. `read` also
 takes `--tail N` (default 30) and `--stale-hours N` (default 24). `archive`
 defaults `--wt` to this worktree's directory name and `--branch` to the current
 branch (on a detached HEAD pass `--branch`).
