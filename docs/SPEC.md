@@ -183,7 +183,9 @@ no way of honouring. A symlink whose resolved target is already honoured content
 pointer, not a gap (issue #31): a memory file the table names, or a path inside (or equal
 to) a directory the table honours for some kind -- `.claude/skills` -> `.agents/skills`
 when the table honours skills at `.agents/skills` -- is read by the harness through that
-other path, so it is not reported. A memory item is honoured only by resolving to a named
+other path, so it is not reported. So is a symlink into a transliterated kind's source
+(`.claude/settings.json` -> `.agents/settings.json`): every harness gets those settings
+and hooks through generate, never by reading the file. A memory item is honoured only by resolving to a named
 memory file; a real second copy stays `unlinked-copy`, and a symlink to anything else stays
 a gap. Owner: `inventory.py`.
 

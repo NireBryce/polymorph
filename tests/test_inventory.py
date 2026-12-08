@@ -158,6 +158,23 @@ class GapTests(TempRepoTest):
         self.assertIn(("claude_dir", ".claude/settings.json", "unsupported"), got)
         self.assertIn(("rules", ".agents/rules/extra.md", "unsupported"), got)
 
+    def test_a_pointer_to_the_transliterated_settings_is_not_a_gap(self):
+        """.claude/settings.json -> .agents/settings.json: the harness gets those settings
+        through the transliteration (generate), not by reading the file, so the link is a
+        pointer for every harness. A real file there stays a gap (the test above)."""
+        (self.repo / ".claude/settings.json").unlink()
+        (self.repo / ".agents/settings.json").write_text("{}\n")
+        (self.repo / ".claude/settings.json").symlink_to("../.agents/settings.json")
+        self.inv = inventory.read_inventory(self.repo)
+        self.assertNotIn(".claude/settings.json", [gap_path for _, gap_path, _ in self.gaps_for("zcode")])
+
+    def test_a_pointer_elsewhere_from_claude_settings_is_still_a_gap(self):
+        (self.repo / ".claude/settings.json").unlink()
+        (self.repo / "other.json").write_text("{}\n")
+        (self.repo / ".claude/settings.json").symlink_to("../other.json")
+        self.inv = inventory.read_inventory(self.repo)
+        self.assertIn(("claude_dir", ".claude/settings.json", "unsupported"), self.gaps_for("zcode"))
+
     def test_a_rules_child_symlinked_into_the_honoured_rules_dir_is_a_pointer(self):
         table = self.repo / ".polymorph/basecamp/coverage"
         table.mkdir(parents=True)

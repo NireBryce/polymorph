@@ -228,15 +228,16 @@ Where the code lives:
 | `src/polymorph/resources.py` | locate the shipped data directories |
 | `src/polymorph/mappings/`, `fixtures/`, `coverage/`, `data/` | shipped per-harness data, and templates used by `capture` and `probe` |
 | `tests/` | unit tests (`fixture_repo/` is a sample agent config) |
-| `scripts/` | the `ci-wait`, `ship-land`, and reference-generation recipes; `run_recipe.py` runs any recipe without `just` |
+| `scripts/` | the `ci-wait`, `ship-land`, and reference-generation recipes; `run_recipe.py` runs any recipe without `just`; the checks for faces, one-letter names, and commit trailers |
+| `.agents/settings.json`, `.agents/hooks/` | this repo's own Claude Code settings and hooks (a git guard, a session-start summary), for agents working on polymorph; not part of the package |
 | `docs/` | [SPEC](docs/SPEC.md) is the contract; the rest explains it |
 
 Run the checks before sending a change. Do not add dependencies.
 
 ```sh
 just test            # unit tests: PYTHONPATH=src python3 -m unittest discover -s tests
-just preflight       # what CI runs: test, docs, lint, nix flake check, self-check
-just install-hooks   # optional: a pre-commit hook that runs docs and lint
+just preflight       # what CI runs: test, guards-test, docs, lint, nix flake check, self-check
+just install-hooks   # optional: pre-commit runs docs and lint; commit-msg fixes the Claude trailer
 ```
 
 `just` lists every recipe. Without `just` installed, `python3 scripts/run_recipe.py
