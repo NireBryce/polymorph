@@ -45,12 +45,12 @@ One task each in the plan (T15); each lands with a test on a case it should catc
 | d | A gemini coverage table | `equip gemini` links `GEMINI.md` and reports skills and rules | only after its basis is recorded; the gap report fixture for gemini |
 | e | The transform hook | none until a transform exists | built with the first real case, not before |
 
-The smallest useful acceptance is steps a and b: they remove the duplication and the second source of truth, change no output, and leave "keep linking" as the policy.
+The smallest useful acceptance is steps a and b: they remove the duplication and the second source of truth, change nothing `equip` writes, and leave "keep linking" as the policy. Step b still breaks a repository-local mapping that sets the two fields.
 
 ## What it could break
 
 - Steps a and c touch `equip`, `adopt`, and `inventory`, which decide what is written and linked in a repository; a mistake changes what `equip` does for repositories using it today. Step a is held to identical output.
-- Step b breaks any repository-local mapping that sets the two fields (unknown keys are errors in schema 1). Nothing in this repository or its fixtures sets them outside the shipped mappings.
+- Step b breaks any repository-local mapping that sets the two fields (unknown keys are errors in schema 1). In this repository they are set in the three shipped mappings and in the examples in `docs/SPEC.md` and `docs/writing-a-mapping.md`; `docs/limits.md` and `docs/writing-a-mapping.md` already say they are unused. `coverage/zcode.toml` names them as its basis, so its comment has to restate the basis (the live session and ZCode's documentation it also cites).
 - Step d makes `equip` create a `GEMINI.md` link for a harness whose reads were never observed live, if its basis is documentation only.
 - Unchanged: links come only from built-in coverage tables; mapping and coverage content stay data; the trust boundaries in [SPEC](SPEC.md) do not widen.
 
