@@ -1,0 +1,1 @@
+2026-12-08T19:04Z id=c77dc65991 wt=wt-agent-log-config kind=decision | the agent log reads repository conventions from a root config file and falls back to generic defaults, with a test pinning this repository to its wiki archive

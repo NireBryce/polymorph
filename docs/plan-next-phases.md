@@ -61,7 +61,7 @@ State is `open`, `blocked`, `in progress`, or `done`. Change a task's state in t
 | T13 | D2, the proposal for composable transliteration: what a kind declares, how kinds compose in `equip`, how a transform is expressed, what #105 and #76 are assumed to be | T12 | a proposal page the user accepts or rejects | blocked |
 | T14 | D3, the name check against [Vocabulary](vocabulary.md) (skill `name-a-thing`) | T13 | the name and the rejected names are recorded in `docs/vocabulary.md` | blocked |
 | T15 | D4, build the accepted proposal one kind at a time, each behind a test on a case the kind should catch | T13 accepted, T14 | one task per kind, added here when accepted | blocked |
-| T16 | Make the agent log extractable here: this repository's conventions (the archive path, the forbidden words, the vocabulary that forces the strict grammar) move from code into flags or a small config file, and nothing in `agent_log.py` names polymorph | T7 | `tests/test_agent_log.py` passes with a config that names another archive path and word list; `grep` finds no polymorph-specific value in the code | open |
+| T16 | Make the agent log extractable here: this repository's conventions (the archive path, the forbidden words, the vocabulary that forces the strict grammar) move from code into flags or a small config file, and nothing in `agent_log.py` names polymorph | T7 | `tests/test_agent_log.py` passes with a config that names another archive path and word list; `grep` finds no polymorph-specific value in the code | done |
 | T17 | Move the agent log into its own repository. The user creates and names the repository (skill `name-a-thing` for the name); polymorph keeps the skill, the `AGENTS.md` rows, and the `just` recipes, which call a vendored copy or an installed one, chosen with the user (no runtime or test dependency either way) | T16, the user | the prototype directory is gone from polymorph, every row in the agent log README's "Skills and files that reference it" table is updated, and `just preflight` passes | blocked |
 
 ## How to pick up a task
@@ -83,6 +83,7 @@ Fill one row per PR during T4. A rejected entry counts only if the rule fired on
 | #115 (T3) | machine A | 3 (claim, decision, done) | 0 | 0 | none |
 | #116 (T7) | machine A | 8 (claim, 2 release, 3 gotcha, decision, done) | 0 by a rule; 1 entry broke the `just` recipe's shell quoting | 0 | a claim stayed open after `ship-land` removed its worktree; a release naming another worktree's claim closed nothing; an apostrophe broke the recipe |
 | #117 (recipe quoting) | machine A | 4 (claim, decision, done, release) | 0 | 0 | none new; the bug fixed here was a #116 gotcha, reproduced in a scratch log directory |
+| #118 (T16) | machine A | 4 (claim, decision, done, release) | 0 | 0 | none |
 
 Token cost to compare against: the estimate before the trial is 3,500 to 5,500 tokens per session, mostly input (reads at session start and before editing a shared path, 6 to 10 writes).
 

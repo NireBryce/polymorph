@@ -57,6 +57,12 @@ use; each entry that does says what breaks.
   every poll, or with `--expect-sha SHA`, and judges nothing while they differ. Breaks:
   `ci-wait` and `ship-land` exit 2 when `git ls-remote origin` cannot be read, and a PR
   head that never catches up times out instead of passing.
+- **The agent log reads this repository's conventions from `.agent-log.toml` (T16):** the
+  archive path, the words that force the strict grammar, and the hint after a git-identity
+  rejection moved out of `prototypes/agent-log/agent_log.py`, which now holds only generic
+  defaults, so it can move to its own repository (#111). `--config FILE` names another
+  file. Breaks: without `.agent-log.toml` the tool archives to `agent-log/` and `check`
+  reads that; a bad file exits 2 before anything is written.
 - **Recipe arguments reach the tool unchanged:** the justfile pasted `{{args}}` into the
   command unquoted, so the shell read an argument's quotes and `$(...)` first: an
   apostrophe in a `just agent-log` entry broke the call, and a single-quoted `$(...)`
