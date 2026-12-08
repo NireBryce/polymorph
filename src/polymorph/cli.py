@@ -49,6 +49,9 @@ def _parser() -> argparse.ArgumentParser:
                    help="report gaps only; do not create the symlinks this harness needs")
     equip_parser.add_argument("--gitignore", action="store_true",
                    help="contributor posture: append the marked regenerable-artifacts section to .gitignore")
+    equip_parser.add_argument("--kinds", default=None, metavar="A,B",
+                   help="equip only these kinds (settings, hooks, skills, rules, memory, claude_dir); "
+                        "the hook config is written only when settings or hooks is among them (default: every kind)")
 
     adapter_parser = sub.add_parser("adapter", help="run a hook script through a harness adapter")
     adapter_parser.add_argument("--harness", required=True, help="harness whose mapping translates the payload")
@@ -309,7 +312,8 @@ def _cmd_env(args) -> int:
 def _cmd_equip(args) -> int:
     from .equip import equip
 
-    result = equip(args.repo, args.harness, args.dry_run, args.gitignore, not args.no_links)
+    kinds = None if args.kinds is None else [name.strip() for name in args.kinds.split(",") if name.strip()]
+    result = equip(args.repo, args.harness, args.dry_run, args.gitignore, not args.no_links, kinds)
     verb = "would write" if args.dry_run else "wrote"
     for path in result.written:
         print(f"[{result.harness}] {verb} {path}")

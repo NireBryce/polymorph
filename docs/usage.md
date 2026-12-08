@@ -88,7 +88,7 @@ polymorph manage adopt [--repo REPO] [--dry-run] [--no-links]
 The onboarding run: write the loadout and report honoured surface, gaps and the env contract.
 
 ```
-polymorph equip [--repo REPO] --harness HARNESS [--dry-run] [--no-links] [--gitignore]
+polymorph equip [--repo REPO] --harness HARNESS [--dry-run] [--no-links] [--gitignore] [--kinds A,B]
 ```
 
 | Argument | Meaning |
@@ -98,6 +98,7 @@ polymorph equip [--repo REPO] --harness HARNESS [--dry-run] [--no-links] [--giti
 | `--dry-run` | write nothing; report what equip would do |
 | `--no-links` | report gaps only; do not create the symlinks this harness needs |
 | `--gitignore` | contributor posture: append the marked regenerable-artifacts section to .gitignore |
+| `--kinds A,B` | equip only these kinds (settings, hooks, skills, rules, memory, claude_dir); the hook config is written only when settings or hooks is among them (default: every kind) |
 
 ## polymorph adapter
 
