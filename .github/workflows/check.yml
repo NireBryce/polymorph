@@ -11,9 +11,20 @@ jobs:
   preflight:
     runs-on: ubuntu-latest
     steps:
+      # Full history: the trailer step walks the PR's commits back to their
+      # merge base with the target.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      # The one CI-only check: it needs the PR's commit range, which a local
+      # preflight does not have. On a PR the checkout is GitHub's merge commit,
+      # whose first parent is the target and second the PR head, so
+      # HEAD^1..HEAD^2 is exactly the PR's own commits. Skipped on push: those
+      # commits were checked on their PR. Old wrong trailers stay as they are.
+      - name: Co-Authored-By trailers on this PR's commits
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/check_trailers.py HEAD^1..HEAD^2
       - uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702 # v31.11.2
       - name: just preflight
         run: nix shell nixpkgs#just nixpkgs#python3 --command just preflight

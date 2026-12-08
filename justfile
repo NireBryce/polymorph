@@ -8,6 +8,10 @@ default:
 test:
     PYTHONPATH=src python3 -m unittest discover -s tests
 
+# The agent hook fixtures (.agents/hooks, .githooks): bash, jq and git against throwaway repos; about a minute
+guards-test:
+    python3 tests/hooks/test_guards.py
+
 # nix flake check: builds the package and runs the tests in the sandbox (git add new files first)
 check:
     nix flake check
@@ -16,10 +20,16 @@ check:
 docs:
     python3 tests/docs.py
 
-# Byte-compile, stdlib-only imports, no committed build output
+# Byte-compile, stdlib-only imports, no committed build output, no kaomoji or text faces, no new one-letter names
 lint:
     python3 -m compileall -q src tests scripts
     python3 tests/lint.py
+    python3 scripts/no_faces.py check
+    python3 scripts/short_names.py check
+
+# List every one-letter name (short-names list [PATH...]), or rewrite the shrink-only baseline (short-names update)
+short-names *args:
+    python3 scripts/short_names.py "$@"
 
 # Rewrite docs/usage.md and man/polymorph.1 from the real argparse parser
 reference:
@@ -48,9 +58,9 @@ vendor-backchannel *args:
     python3 scripts/vendor_backchannel.py "$@"
 
 # Everything CI runs. Without just: python3 scripts/run_recipe.py preflight
-preflight: test docs lint check self-check agent-log-check
+preflight: test guards-test docs lint check self-check agent-log-check
 
-# Point git at .githooks (pre-commit runs docs and lint)
+# Point git at .githooks (pre-commit runs docs and lint; commit-msg fixes the Claude trailer and refuses faces)
 install-hooks:
     git config core.hooksPath .githooks
 

@@ -13,9 +13,13 @@ page is the full guide, and both get edited in the same change.
   Someone skimming should never need to open a function to know what a line
   does: `duration_seconds`, not `d`; `flag_results`, not `caps`.
 - **No one-letter names in code you write**, unless the letter is the idiom
-  of the code right beside it (`rc` for a return code, `i, rec` in this
-  repo's existing loops). Match the neighbors before you improve on them —
-  a rename of existing code is its own change, not a rider.
+  of the code right beside it (`i, rec` in this repo's existing loops); mark
+  that line `# short-name: ok`. `just lint` runs `scripts/short_names.py`:
+  a Python file may not gain one, and files not yet cleaned are listed in
+  `scripts/short-names-baseline.json`, whose counts may only fall (after
+  cleaning one, `just short-names update`). Match the neighbors before you
+  improve on them — a rename of existing code is its own change, not a
+  rider.
 - **A name that needs a comment to be decoded gets a better name instead.**
   The comment may still explain why; it may not be the only thing carrying
   what the name means.

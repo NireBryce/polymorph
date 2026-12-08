@@ -3,3 +3,5 @@
 set -e
 python3 tests/docs.py
 python3 tests/lint.py
+python3 scripts/no_faces.py check
+python3 scripts/short_names.py check

@@ -35,8 +35,9 @@ scanner is not vendored here; run it from a launchpad checkout.
    agent-facing paths; the checks are `just preflight`, and `just
    self-check` fails on a new gap in this repo's own agent layout. Its agents
    run in Claude Code and ZCode, which read `AGENTS.md` and the skills
-   through those symlinks. It has no hook scripts of its own yet (no
-   `.agents/settings.json`).
+   through those symlinks. Its own hooks (`.agents/settings.json`,
+   `.agents/hooks/`) were ported from nixos-configs; `just guards-test`
+   holds their fixtures.
 3. Judge each candidate at the mechanism level — launchpad's generality test:
    restate the thing's purpose with every repo noun removed; what survives is
    the portable kernel. Group candidates by coupling (a skill and the check
