@@ -3,11 +3,11 @@
     "backchannel": {
       "flake": false,
       "locked": {
-        "lastModified": 1796759709,
-        "narHash": "sha256-4yYO1S2rIeXAGnmEjZx1PgHYhg6gy7/hRPI639z3DhI=",
+        "lastModified": 1796884342,
+        "narHash": "sha256-TOpiT92potBgz6FJtokCyJbbj8Qa3jr22OSW5vdBJdM=",
         "owner": "NireBryce",
         "repo": "backchannel",
-        "rev": "8ea69fb92a5173426b9a4efd7742cefd11ceda0d",
+        "rev": "920196dab1268cce9e9c4331fc2a6eb1892483fa",
         "type": "github"
       },
       "original": {
