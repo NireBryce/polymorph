@@ -1,5 +1,5 @@
 # Lessons agents learned the hard way
-_Last modified: 2026-12-08_
+_Last modified: 2026-12-12_
 
 Past mistakes from building this project, one line each. **Home** is where
 the rule is enforced or stated; a lesson with no Home reaches nobody.
@@ -49,3 +49,4 @@ Skill `record-a-lesson` adds rows.
 | A record-writing command was tried against the real store, and the made-up entries (a sops change that never happened) sat in the log next to true ones, one reaching the committed archive's candidate set. | Try such a command in a temp directory with the directory flags, and read the store before archiving or committing it. | skill `agent-log` ("How to write an entry") |
 | `ci-wait` printed a green result for the previous commit right after a push, because GitHub still reported the old PR head; the merge step pinned to the real head, so nothing merged unchecked. | A status read from a service that mirrors git can lag git; check it against git itself (`git ls-remote`). `ci-wait` now waits until the PR head equals the branch's tip on origin (issue #112); comparing the printed sha with `git rev-parse --short HEAD` stays as a backstop. | `scripts/ci_wait.py`, skill `ship` (step 2) |
 | A background command that ended in `&` returned at once, so its completion notice arrived before the work (a CI wait) had run, and was read as a result. | Make the long command itself the background command, with no `&` inside it, and read its output file once it finishes. | none yet |
+| The pre-commit hook's `short_names.py check` failed every commit made from a linked worktree: git runs such a hook with an absolute `GIT_DIR`, and `git -C scripts rev-parse --show-toplevel` then answered `scripts/`. `just preflight` passed, because it runs outside a hook. | A script a git hook runs must not trust `GIT_DIR`/`GIT_WORK_TREE` it did not set: drop them before asking git where the repository is, and test it with `GIT_DIR` set in a linked worktree. | `scripts/short_names.py` (`repo_root`), `tests/test_short_names.py` (RepoRoot) |
