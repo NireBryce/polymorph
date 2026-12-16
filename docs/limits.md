@@ -113,6 +113,29 @@ landed, so a reminder that depends on JSON output should be assumed lost there u
 live session shows otherwise. Under ZCode the one channel seen to reach the model on a
 block is the stderr of an exit 2.
 
+### Skill-scoped paths: `${CLAUDE_SKILL_DIR}`
+
+Claude Code substitutes `${CLAUDE_SKILL_DIR}`, the directory that holds a skill's
+`SKILL.md`, in the skill's own text and frontmatter: its hooks and its `allowed-tools`
+rules, such as `Bash("${CLAUDE_SKILL_DIR}/scripts/render.sh" *)`. A hook in
+`.agents/settings.json` runs outside any skill, where only `$CLAUDE_PROJECT_DIR` is set.
+polymorph reads settings hooks only, so it refuses a settings hook command that names
+`${CLAUDE_SKILL_DIR}` and says to use `"$CLAUDE_PROJECT_DIR/.agents/hooks/<script>"`
+(issue #137). It does not read skill frontmatter: a hook or `allowed-tools` rule declared
+in a `SKILL.md` is not carried to another harness, and no gap report names it.
+
+When `.claude/skills` is a symlink (the layout `adopt` and `equip` make, `.claude/skills
+-> ../.agents/skills`), Claude Code reported the link path, `.claude/skills/<name>`, as the
+skill's base directory, not the resolved target: seen in two sessions, the one issue #137
+describes and the 2026-12-15 session that wrote this section. That the variable takes the
+same value is inferred from the base directory line, not observed. A script named through
+the variable resolves either way, since the link leads to the same files.
+
+`claude plugin validate` reported an error and checked nothing when the `skills`
+directory it was given, or the `.claude` directory above it, was a symlink (issue #137).
+Give it the resolved directory, such as `.agents/skills` or the store path the link
+points to.
+
 ### Built-in memory
 
 polymorph's output — and the loadouts the [loadout pivot plan](plan-loadout-pivot.md)

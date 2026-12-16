@@ -37,7 +37,10 @@ Claude reader: matcher regex `Bash`->shell, `Edit|Write|MultiEdit`->edit,
 are reported in `unmapped`, never dropped silently. A script outside `.agents/hooks/`
 (after `realpath`) is refused with an error. The resolved script path is embedded in
 generated command lines, so it may contain only plain path characters; quotes, whitespace,
-`$`, backticks, or other shell metacharacters are refused with an error.
+`$`, backticks, or other shell metacharacters are refused with an error. A command that
+names `${CLAUDE_SKILL_DIR}` is refused with an error that names `$CLAUDE_PROJECT_DIR`:
+Claude Code sets that variable only inside a skill's text and frontmatter, never for a
+settings hook (issue #137). Skill frontmatter (its hooks and `allowed-tools`) is not read.
 
 Events. The canonical events are `session_start`, `pre_tool`, `post_tool`, `stop`, and
 `user_prompt_submit` (Claude's `SessionStart`, `PreToolUse`, `PostToolUse`, `Stop`,
