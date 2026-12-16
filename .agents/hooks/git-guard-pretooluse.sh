@@ -348,12 +348,17 @@ dir=$cwd
 # needs EVERY segment (split on && ; newline only) to be one of
 #     cd <word>
 #     git [-C <word>] <subcommand> <word>...
+#     set <-flags|+flags|-[flags]o name>...    (shell options only: they move
+#                                               no repo, and AGENTS.md asks for
+#                                               `set -e` first in a multi-step
+#                                               command)
 # with <word> free of quotes, $, backticks, globs, redirects and | & ( ) { }.
 # Anything else makes the op unverified -> ask, as before the dirty-tree
 # check existed. A dirty repo the walk CAN resolve still denies.
 plain_word='[A-Za-z0-9_./:@=+,~^%-]+'
 plain_cd="^cd[[:space:]]+${plain_word}\$"
 plain_git="^git([[:space:]]+-C[[:space:]]+${plain_word})?[[:space:]]+[a-z][a-z-]*([[:space:]]+${plain_word})*\$"
+plain_set='^set([[:space:]]+([-+][a-zA-Z]*o[[:space:]]+[a-z]+|[-+][a-zA-Z]+))+$'
 unmodeled=""
 tier1=$(classify "$command" loose)
 resets=$(branch_reset "$command")
@@ -361,7 +366,7 @@ if [ -n "$tier1" ] || [ -n "$resets" ]; then
     while IFS= read -r s; do
         s=$(sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' <<<"$s")
         [ -n "$s" ] || continue
-        if ! [[ $s =~ $plain_cd || $s =~ $plain_git ]]; then
+        if ! [[ $s =~ $plain_cd || $s =~ $plain_git || $s =~ $plain_set ]]; then
             unmodeled="'$s' is outside the plain 'cd <path>' / 'git [-C <path>] <subcommand> <args>' shapes the guard can follow"
             break
         fi
