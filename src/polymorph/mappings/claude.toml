@@ -47,3 +47,14 @@ session_id = "session_id"
 [payload_out]
 # No entries: the adapter passes the canonical answer through unchanged
 # (this harness speaks the Claude hook protocol).
+
+[skill_load]
+# Where a skill load shows (issue #135): Claude Code loads a skill through its `Skill`
+# tool, so a PostToolUse hook matched on `Skill` sees it, with the name at
+# tool_input.skill. Seen 2026-12-15 in a Claude Code session transcript as the
+# tool_use input {"skill": "use-a-worktree"}; the PostToolUse payload carries the
+# same tool_input. No recorder has run under a live session yet.
+event = "PostToolUse"
+matcher = "Skill"
+skill = "tool_input.skill"
+session = "session_id"

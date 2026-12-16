@@ -118,6 +118,20 @@ polymorph adapter --harness HARNESS [--mappings MAPPINGS] [--trust-dir TRUST_DIR
 | `--timeout TIMEOUT` | seconds before the hook is killed (default 60); a killed hook is NOT checked, never a deny |
 | `--fail-open` | on an adapter or hook fault, let the call run with a NOT-checked message (default: block it) |
 
+## polymorph record-skill-load
+
+Append one skill-load line to a log (a generated hook runs it; always exits 0).
+
+```
+polymorph record-skill-load --harness HARNESS [--repo REPO] log
+```
+
+| Argument | Meaning |
+|---|---|
+| `log` | after `--`: the JSONL file to append to |
+| `--harness HARNESS` | harness whose mapping's [skill_load] says where the skill name is |
+| `--repo REPO` | repository root (default: the nearest directory above the working directory with .agents/) |
+
 ## polymorph inventory
 
 The repo's discover-and-report surface and each harness's gaps.

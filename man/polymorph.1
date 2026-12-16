@@ -18,6 +18,8 @@ polymorph equip [\-\-repo REPO] \-\-harness HARNESS [\-\-dry\-run] [\-\-no\-link
 .br
 polymorph adapter \-\-harness HARNESS [\-\-mappings MAPPINGS] [\-\-trust\-dir TRUST_DIR ...] [\-\-repo REPO] [\-\-timeout TIMEOUT] [\-\-fail\-open] script...
 .br
+polymorph record\-skill\-load \-\-harness HARNESS [\-\-repo REPO] log
+.br
 polymorph inventory [\-\-repo REPO] [\-\-harness NAME ...] [\-\-json]
 .br
 polymorph env [\-\-repo REPO] [\-\-harness NAME] [\-\-exec CMD]
@@ -169,6 +171,21 @@ seconds before the hook is killed (default 60); a killed hook is NOT checked, ne
 .TP
 .B \-\-fail\-open
 on an adapter or hook fault, let the call run with a NOT\-checked message (default: block it)
+.SS polymorph record\-skill\-load
+Append one skill\-load line to a log (a generated hook runs it; always exits 0).
+.PP
+.nf
+polymorph record\-skill\-load \-\-harness HARNESS [\-\-repo REPO] log
+.fi
+.TP
+.B log
+after `\-\-`: the JSONL file to append to
+.TP
+.B \-\-harness HARNESS
+harness whose mapping's [skill_load] says where the skill name is
+.TP
+.B \-\-repo REPO
+repository root (default: the nearest directory above the working directory with .agents/)
 .SS polymorph inventory
 The repo's discover\-and\-report surface and each harness's gaps.
 .PP

@@ -112,7 +112,7 @@ Required: `schema`, `name`, `config_path`, `format`, `template`, and the tables 
 `[events]`, `[capabilities]` (all five keys), `[payload_in]`, `[payload_out]`; an empty table
 is valid. `generate`, `validate`, and `check` apply the same rule (loading a mapping runs
 `validate_mapping`), so a mapping missing one is refused by all three. Optional: `verified`,
-`delivery`. `context_file` and `skills_dir` were removed: a mapping that sets either is
+`delivery`, `[skill_load]` (see "The skill-load record"). `context_file` and `skills_dir` were removed: a mapping that sets either is
 refused, and what a harness reads (memory files, skills) is said by its coverage table
 ("Inventory and coverage tables").
 
@@ -154,7 +154,7 @@ the adapter, so `validate` rejects any `payload_out.ask` entry on such a mapping
 
 ```
 .polymorph/basecamp/
-  config.toml            # enabled = ["zcode", ...]  (targets to generate); fail_open = [...] (optional: targets whose adapter commands carry --fail-open)
+  config.toml            # enabled = ["zcode", ...]  (targets to generate); fail_open = [...] (optional: targets whose adapter commands carry --fail-open); skill_log = "PATH" (optional: see "The skill-load record")
   mappings/NAME.toml     # repo-local mapping; overrides a built-in of the same name, with a warning
   coverage/NAME.toml     # what one harness honours of the discover-and-report kinds; overrides built-in, with a warning
   decisions/NAME.toml    # answers to generation-time mismatches; see "Decisions"
@@ -234,6 +234,41 @@ Emit-only: the key is referenced by path and its contents are never read, printe
 moved; no file is written; there is no daemon. A missing harness section that a mapping
 backs is valid but emits no markers. Owner: `env.py`.
 
+## The skill-load record
+
+A repository that ships skills can ask every harness it generates for to append one line
+per skill load to a file, so one reader of one format counts which skills fire (issue
+#135). `config.toml` names the file:
+
+```toml
+skill_log = ".polymorph/skill-loads.jsonl"   # repo-relative, plain path characters only
+```
+
+A mapping says where that harness signals a load, in an optional `[skill_load]` table of
+data only:
+
+```toml
+[skill_load]
+event = "PostToolUse"        # native event the recorder hook is registered on (required)
+matcher = "Skill"            # native tool matcher (optional)
+skill = "tool_input.skill"   # dotted path to the skill name in the payload (required)
+session = "session_id"       # dotted path to the session id (optional)
+```
+
+With `skill_log` set, `generate` adds one hook entry on `event`/`matcher` that runs
+`python3 -m polymorph record-skill-load --harness NAME -- "$CLAUDE_PROJECT_DIR/<skill_log>"`,
+beside the guard hooks; for a target whose mapping has no `[skill_load]` it prints a
+`warning:` that skill loads are not recorded there and writes no entry. The recorder
+appends `{"harness", "session", "skill", "ts"}` (`session` null when absent, `skill` cut at
+200 characters, `ts` UTC to the second) and nothing else: no skill arguments and no tool
+output. It never blocks: every fault (usage error, no mapping, no table, a payload with no
+skill name) is one stderr line and exit 0. The recorder needs `python3 -m polymorph`
+importable where the harness runs hooks, which a `delivery = "direct"` target otherwise
+does not; where it is not, the hook fails, the call goes on, and nothing is recorded.
+Only the `claude` mapping has a `[skill_load]`
+table; for `zcode` and `gemini` a skill-load signal has not been observed. Owner:
+`skill_load.py`.
+
 ## Trust
 
 Hook scripts must resolve under `<repo>/.agents/hooks/`. A mapping's `config_path` must
@@ -247,6 +282,7 @@ mappings from outside the repo's `.polymorph/basecamp/mappings/` or the built-in
 ```
 polymorph manage generate [--repo .] [--harness NAME ...] [--check] [--mappings DIR] [--trust-dir DIR ...]   # --check: exit 1 on drift
 polymorph adapter --harness NAME [--mappings DIR] [--trust-dir DIR ...] [--fail-open] -- SCRIPT
+polymorph record-skill-load --harness NAME [--repo DIR] -- LOG   # a generated hook runs it: appends one skill-load line; always exit 0
 polymorph manage validate FILE.toml
 polymorph manage conformance [--harness NAME]
 polymorph manage check [--repo .] [--harness NAME ...] [--format text|json|sarif] [--strict]

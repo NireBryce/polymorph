@@ -64,6 +64,11 @@ def _parser() -> argparse.ArgumentParser:
                    help="on an adapter or hook fault, let the call run with a NOT-checked message (default: block it)")
     adapter_parser.add_argument("script", nargs="+", help="after `--`: hook script (and args)")
 
+    record_parser = sub.add_parser("record-skill-load", help="append one skill-load line to a log (a generated hook runs it; always exits 0)")
+    record_parser.add_argument("--harness", required=True, help="harness whose mapping's [skill_load] says where the skill name is")
+    record_parser.add_argument("--repo", default=None, help="repository root (default: the nearest directory above the working directory with .agents/)")
+    record_parser.add_argument("log", help="after `--`: the JSONL file to append to")
+
     inventory_parser = sub.add_parser("inventory", help="the repo's discover-and-report surface and each harness's gaps")
     inventory_parser.add_argument("--repo", default=".", help="repository root (default .)")
     inventory_parser.add_argument("--harness", action="append", default=None, metavar="NAME",
@@ -413,6 +418,11 @@ def main(argv: list[str] | None = None) -> int:
         from .adapter import run_adapter
 
         return int(run_adapter(argv[1:]) or 0)
+    if argv[:1] == ["record-skill-load"]:
+        # parsed by the recorder itself: a usage error must not block the harness
+        from .skill_load import run as record_skill_load
+
+        return record_skill_load(argv[1:])
     try:
         args = _parser().parse_args(argv)
     except SystemExit as e:

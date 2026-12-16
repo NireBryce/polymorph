@@ -35,6 +35,9 @@ Output, per target: `[NAME] wrote|would write|unchanged PATH (DRIFT|ok)`, then i
 lines:
 
 - `warning:` the mapping has no `verified` field.
+- `warning: skill loads are not recorded for this harness` -- `skill_log` is set in
+  `config.toml` and the target's mapping has no `[skill_load]` table, so no recorder hook
+  is written for it ([`record-skill-load`](#record-skill-load)).
 - `warning: sessions already running will not load the new hooks; restart the session` --
   printed under the `wrote` and `unchanged` lines of a run that wrote or found the config
   already generated (`--check` prints nothing: it writes nothing). Hook wiring is read when a
@@ -297,6 +300,27 @@ because the guard hook could not run (...)`, through the mapping's deny route, e
 writes it into the command for targets listed under `fail_open` in `config.toml`. The `--`
 is required. Details and failure behaviour:
 [Concepts](concepts.md#delivery-direct-and-adapter).
+
+## `record-skill-load`
+
+```
+polymorph record-skill-load --harness NAME [--repo DIR] -- LOG
+```
+
+The skill-load recorder. `manage generate` registers it on the event and matcher the
+mapping's `[skill_load]` table names when `config.toml` sets `skill_log`; you rarely run it
+by hand. It reads the harness payload on stdin, takes the skill name and session id from
+the table's dotted paths, and appends one line to LOG:
+
+```
+{"harness": "claude", "session": "SESSION", "skill": "ship", "ts": "2026-12-15T10:00:00Z"}
+```
+
+No skill arguments and no tool output are written. It prints nothing on stdout and always
+exits 0: a fault prints `polymorph record-skill-load: skill load not recorded: REASON` on
+stderr and the call goes on. The repo is `--repo` or the nearest ancestor of the working
+directory with an `.agents/` folder; the mapping is looked up the way the adapter does it.
+Format and rules: [SPEC, The skill-load record](SPEC.md#the-skill-load-record).
 
 ## `manage validate`
 
