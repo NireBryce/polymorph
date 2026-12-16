@@ -68,6 +68,22 @@ class CheckTest(unittest.TestCase):
         self.assertEqual([f.target for f in findings], ["zcode"])
         self.assertIn("exit 2", findings[0].message)
 
+    def test_skill_log_without_skill_load_table_is_a_warning(self):
+        # issue #135: generate warns, and check (what CI runs) says it too
+        config = self.repo / ".polymorph/basecamp/config.toml"
+        config.write_text('enabled = ["zcode"]\nskill_log = ".polymorph/skill-loads.jsonl"\n')
+        generate(self.repo)
+        findings = [finding for finding in check.run_check(self.repo) if finding.code == "skill-load-unrecorded"]
+        self.assertEqual([(finding.target, finding.severity) for finding in findings], [("zcode", "warning")])
+        self.assertIn("[skill_load]", findings[0].message)
+        self.assertEqual(findings[0].file, ".polymorph/basecamp/config.toml")
+        # a target whose mapping has the table: no finding
+        config.write_text('enabled = ["claude"]\nskill_log = ".polymorph/skill-loads.jsonl"\n')
+        self.assertNotIn("skill-load-unrecorded", self.codes())
+
+    def test_no_skill_log_no_skill_load_finding(self):
+        self.assertNotIn("skill-load-unrecorded", self.codes())
+
     def test_no_targets(self):
         (self.repo / ".polymorph/basecamp/config.toml").unlink()
         rc, out = run("--repo", str(self.repo))

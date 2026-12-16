@@ -301,13 +301,15 @@ session = "session_id"       # dotted path to the session id (optional)
 With `skill_log` set, `generate` adds one hook entry on `event`/`matcher` that runs
 `python3 -m polymorph record-skill-load --harness NAME -- "$CLAUDE_PROJECT_DIR/<skill_log>"`,
 beside the guard hooks; for a target whose mapping has no `[skill_load]` it prints a
-`warning:` that skill loads are not recorded there and writes no entry. The recorder
+`warning:` that skill loads are not recorded there and writes no entry; `check` reports the
+same target as `skill-load-unrecorded`. The recorder
 appends `{"harness", "session", "skill", "ts"}` (`session` null when absent, `skill` cut at
 200 characters, `ts` UTC to the second) and nothing else: no skill arguments and no tool
 output. It never blocks: every fault (usage error, no mapping, no table, a payload with no
 skill name) is one stderr line and exit 0. The recorder needs `python3 -m polymorph`
 importable where the harness runs hooks, which a `delivery = "direct"` target otherwise
 does not; where it is not, the hook fails, the call goes on, and nothing is recorded.
+`generate` prints a `note:` saying so for each direct target it writes a recorder into.
 Only the `claude` mapping has a `[skill_load]`
 table; for `zcode` and `gemini` a skill-load signal has not been observed. Owner:
 `skill_load.py`.
@@ -478,6 +480,7 @@ Finding: `{severity: error|warning|note, code, target|null, message, file|null}`
 | `direct-ask-unenforceable` | warning | a `delivery = "direct"` mapping sets `ask = false`: the hook runs bare, no adapter sets `GUARD_ASK_ENFORCED`, and the hardening claim is unobservable by the hook (#34) |
 | `direct-json-answers-ignored` | warning | a `delivery = "direct"` mapping sets `json_answers = false`: the harness ignores a hook's JSON deny or ask, so a guard answering JSON fails open there and only exit 2 blocks |
 | `hook-reads-invalid` | error | `hook-reads.toml` fails validation, or names a script no registered hook uses |
+| `skill-load-unrecorded` | warning | `skill_log` is set in `config.toml` and the target's mapping has no `[skill_load]` table: its skill loads are not recorded (#135) |
 | `fail-open-enabled` | warning | a target is listed under `fail_open` in `config.toml`: a guard fault lets the call proceed |
 | `exit2-unhonoured` | warning | an adapter mapping's `payload_out.deny`/`.ask` route renders as exit 2 while `exit_2_blocks` is false: the route relies on the one code the mapping itself says does not block (#49) |
 | `hook-outside-hooks-dir` | error | hook command is not a bare script resolving under `.agents/hooks/` |

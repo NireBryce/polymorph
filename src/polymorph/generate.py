@@ -280,6 +280,10 @@ def generate_target(repo: Path, canon: Canon, mapping: Mapping,
     warnings = []
     if not mapping.verified:
         warnings.append(f"{mapping.name}: mapping has no `verified` field; treat output as unverified")
+    if skill_log is not None and mapping.skill_load is not None and mapping.delivery == "direct":
+        resolution.notes.append(f"{mapping.name}: the skill-load hook runs `python3 -m polymorph record-skill-load`, so "
+                                "polymorph must be importable where this harness runs hooks; the guard hooks "
+                                "of this direct target do not need it")
     if skill_log is not None and mapping.skill_load is None:
         warnings.append(f"{mapping.name}: skill loads are not recorded for this harness: its mapping has no "
                         f"[skill_load] table (no skill-load hook is known), so {SKILL_LOG_KEY} gets nothing from it")

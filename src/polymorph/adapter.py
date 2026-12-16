@@ -84,7 +84,7 @@ def translate_in(mapping: dict, native: Any) -> dict:
     return canonical
 
 
-def _classify(answer: dict | None) -> tuple[str, dict[str, Any]]:
+def classify_answer(answer: dict | None) -> tuple[str, dict[str, Any]]:
     """Return (kind, placeholder values). kind: allow|ask|deny|warn|remind|none."""
     if not answer:
         return "none", {}
@@ -107,7 +107,7 @@ def _classify(answer: dict | None) -> tuple[str, dict[str, Any]]:
 
 
 def translate_out(mapping: dict, answer: dict | None) -> dict:
-    kind, vals = _classify(answer)
+    kind, vals = classify_answer(answer)
     if kind == "none":
         if answer is not None:
             # the hook spoke, and nothing in its answer maps to a native form:

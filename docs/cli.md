@@ -45,7 +45,8 @@ lines:
 - `question:` an undecided mismatch (see below); the target is then `NOT WRITTEN`.
 - `decided:` / `weakened:` a recorded decision that was applied; `weakened` for `run-empty` and for a `substitute` that moves the hook to a different event.
 - `warning: stale decision` a decision whose id matches nothing now.
-- `note:` harness payload fields no hook reads. Never a question.
+- `note:` harness payload fields no hook reads, or, for a `direct` target with a
+  skill-load hook, that the hook needs `python3 -m polymorph` importable. Never a question.
 - `unmapped setting:` a setting with no cross-harness meaning.
 
 **Decisions.** When a target lacks an event (`no-event`), a tool class (`no-tool-class`) or a
@@ -91,6 +92,7 @@ grouped by target, then a summary line.
 | `direct-ask-unenforceable` | warning | A `direct` mapping sets `ask = false`: the hook runs bare, so nothing sets `GUARD_ASK_ENFORCED` and the hook cannot see the claim. |
 | `direct-json-answers-ignored` | warning | A `direct` mapping sets `json_answers = false`: the harness ignores a hook's JSON deny or ask, so a guard answering JSON fails open there; the script must exit 2 to block. |
 | `hook-reads-invalid` | error | `hook-reads.toml` fails validation, or names a script no registered hook uses. |
+| `skill-load-unrecorded` | warning | `skill_log` is set in `config.toml` and the target's mapping has no `[skill_load]` table: its skill loads are not recorded. |
 | `fail-open-enabled` | warning | A target is listed under `fail_open` in `config.toml`: a guard fault lets the call proceed. |
 | `exit2-unhonoured` | warning | A `deny`/`ask` route rendered as exit 2 while `exit_2_blocks` is false: the mapping relies on the one code it says does not block. |
 | `hook-outside-hooks-dir` | error | A hook command is not a bare script under `.agents/hooks/`. |
@@ -136,6 +138,8 @@ Output, per harness:
   printed once by an equip that wrote or found the config already generated (`--dry-run`
   prints nothing; a `NOT WRITTEN` target prints nothing either). Hook wiring is read when a
   session starts, so a session opened before the config landed never sees the new hooks.
+- `warning:` and `note:` lines -- the same ones `manage generate` prints for this target
+  (an unverified mapping, skill loads not recorded, payload fields no hook reads).
 - `honoured surface:` the discover-and-report kinds the coverage table says the harness
   honours. With no coverage table: `coverage: no coverage table; nothing is known` --
   nothing is claimed.

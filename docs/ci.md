@@ -28,7 +28,8 @@ change your CI result. polymorph is experimental and its interfaces may change.
   (`mapping-unverified`), a decision that weakens a guard (`decision-weakens-guard`), a stale decision, missing
   fixtures. An undecided mismatch (`decision-undecided`) is an error even without `--strict`. With the shipped `claude` or `gemini` mapping enabled, `--strict` always fails; that is the
   point of the warning. So does the shipped `zcode` mapping (`direct-ask-unenforceable`,
-  `direct-json-answers-ignored`), and any target under `fail_open` (`fail-open-enabled`).
+  `direct-json-answers-ignored`), any target under `fail_open` (`fail-open-enabled`), and, with `skill_log` set, any target
+  whose mapping has no `[skill_load]` table (`skill-load-unrecorded`).
 - Notes (`mapping-untested-live`, `setting-unmapped`) never fail a run.
 - Use `--harness NAME` to check one target regardless of `config.toml`.
 

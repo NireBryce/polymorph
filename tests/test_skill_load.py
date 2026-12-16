@@ -113,6 +113,22 @@ class GenerateTests(Base):
         self.assertTrue(any("skill loads are not recorded" in warning for warning in result.warnings),
                         result.warnings)
 
+    def test_direct_target_notes_that_the_recorder_needs_polymorph(self):
+        # a direct target's guard hooks run bare; the recorder alone needs polymorph installed
+        zcode = self.mappings_dir / "zcode.toml"
+        zcode.write_text(zcode.read_text().replace('template = "claude-like"\n',
+                                                   'template = "claude-like"\ndelivery = "direct"\n'))
+        self.add_skill_load_table()
+        self.set_skill_log(LOG)
+        result = generate(self.repo, ["zcode"])[0]
+        self.assertTrue(any("python3 -m polymorph" in note for note in result.notes), result.notes)
+
+    def test_adapter_target_has_no_install_note(self):
+        self.add_skill_load_table()
+        self.set_skill_log(LOG)
+        result = generate(self.repo, ["zcode"])[0]
+        self.assertFalse(any("python3 -m polymorph" in note for note in result.notes), result.notes)
+
     def test_check_sees_no_drift_after_generate(self):
         self.add_skill_load_table()
         self.set_skill_log(LOG)
