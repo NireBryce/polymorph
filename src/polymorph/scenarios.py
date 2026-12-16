@@ -187,7 +187,7 @@ def canonical_payload(scenario: HookScenario, repo: Path) -> dict:
 def observe(scenario: HookScenario, repo: Path, mapping: dict) -> tuple[str, str]:
     """(outcome, detail): outcome is one of EXPECTATIONS, or "error" when the hook could not
     be judged (missing script, crash, timeout, unreadable output)."""
-    from .adapter import AdapterError, _classify, capability_env, resolve_script
+    from .adapter import AdapterError, capability_env, classify_answer, resolve_script
 
     try:
         script = resolve_script(repo, scenario.script)
@@ -213,7 +213,7 @@ def observe(scenario: HookScenario, repo: Path, mapping: dict) -> tuple[str, str
         return "error", f"hook stdout is not JSON: {output}"
     if not isinstance(answer, dict):
         return "error", f"hook stdout is not a JSON object: {output}"
-    kind, values = _classify(answer)
+    kind, values = classify_answer(answer)
     detail = values.get("reason") or values.get("context") or values.get("message") or ""
     return ("allow" if kind == "none" else kind), detail
 

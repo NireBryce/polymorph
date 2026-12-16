@@ -1041,5 +1041,25 @@ class Wiring(unittest.TestCase):
 
 
 
+@unittest.skipUnless(TOOLS_PRESENT, SKIP_REASON)
+class RepoScenarios(unittest.TestCase):
+    """.polymorph/basecamp/scenarios.toml replayed against this repo's own
+    guard (`polymorph manage scenarios`, issue #136): runs here, where jq is
+    known to be present, so preflight covers it."""
+
+    def test_every_hook_scenario_matches(self):
+        import contextlib
+        import io
+        import sys
+
+        sys.path.insert(0, str(REPO / "src"))
+        from polymorph.scenarios import run_scenarios
+
+        with contextlib.redirect_stderr(io.StringIO()):
+            lines, code = run_scenarios(REPO, "claude")
+        self.assertEqual(code, 0, "\n".join(lines))
+        self.assertTrue(any(line.startswith("ok    hook  ") for line in lines), lines)
+
+
 if __name__ == "__main__":
     unittest.main()

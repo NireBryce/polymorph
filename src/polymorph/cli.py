@@ -332,6 +332,10 @@ def _cmd_equip(args) -> int:
         print(f"[{result.harness}] NOT WRITTEN {path}: {result.undecided} undecided (polymorph manage generate prints the questions)")
     if not args.dry_run and (result.written or result.unchanged):
         print(f"[{result.harness}] warning: {_RUNNING_SESSIONS_WARNING}")
+    for warning in result.warnings:
+        print(f"[{result.harness}] warning: {warning}")
+    for note in result.notes:
+        print(f"[{result.harness}] note: {note}")
     link_verb = "would link" if result.dry_run else "linked"
     for link in result.linked:
         print(f"[{result.harness}] {link_verb} {link.path} -> {link.target}")

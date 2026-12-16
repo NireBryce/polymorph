@@ -55,6 +55,8 @@ class EquipResult:
     written: list[str] = field(default_factory=list)        # dry run: what would be written
     unchanged: list[str] = field(default_factory=list)
     not_written: list[str] = field(default_factory=list)   # undecided decisions
+    warnings: list[str] = field(default_factory=list)      # generate's warnings for this target
+    notes: list[str] = field(default_factory=list)         # generate's notes for this target
     undecided: int = 0
     honoured: list[tuple[str, str]] = field(default_factory=list)  # kind, where
     gaps: list[Gap] = field(default_factory=list)
@@ -134,6 +136,8 @@ def _loadout_lines(artifacts: list[Artifact], links: list[Link] = ()) -> str:
 
 def _write_hook_config(repo: Path, harness: str, target_result, dry_run: bool, result: EquipResult) -> None:
     """Record the hook config `generate` wrote (or would write) and pin it in the manifest."""
+    result.warnings = list(target_result.warnings)
+    result.notes = list(target_result.notes)
     if target_result.undecided:
         result.not_written = [target_result.path]
         result.undecided = len(target_result.undecided)

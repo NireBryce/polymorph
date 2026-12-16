@@ -72,6 +72,15 @@ class EquipTests(unittest.TestCase):
         self.assertIn("generated from .agents/settings.json via mapping zcode",
                       (self.repo / ".polymorph/basecamp/loadout.toml").read_text())
 
+    def test_equip_prints_generate_warnings(self):
+        # equip ran generate and dropped its warnings: a target that records no skill
+        # loads (issue #135) looked the same as one that does
+        config = self.repo / ".polymorph/basecamp/config.toml"
+        config.write_text(config.read_text() + 'skill_log = ".polymorph/skill-loads.jsonl"\n')
+        rc, out, err = self.run_cli("equip", "--repo", str(self.repo), "--harness", "zcode")
+        self.assertEqual(rc, 0, (out, err))
+        self.assertIn("[zcode] warning: zcode: skill loads are not recorded for this harness", out)
+
     def test_equip_pins_the_mapping_bytes_it_consumed(self):
         self.run_cli("equip", "--repo", str(self.repo), "--harness", "zcode")
         text = (self.repo / ".polymorph/basecamp/loadout.toml").read_text()

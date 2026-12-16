@@ -8,6 +8,12 @@ changed and, from the first release that has users, how it breaks them.
 Changes since 0.0.1.dev0, including fixes from a review of it. Several break existing
 use; each entry that does says what breaks.
 
+- **`check` warns `skill-load-unrecorded`** for a target whose mapping has no
+  `[skill_load]` while `skill_log` is set. Breaks: `check --strict` fails for such a
+  target (today `zcode` and `gemini`). `generate` adds a `note:` that a `direct` target's
+  skill-load hook needs `python3 -m polymorph`, and `equip` now prints the `warning:` and
+  `note:` lines `generate` gives for its target, which it used to drop (#135 follow-up).
+
 - **`polymorph manage scenarios`:** replays the hook scenarios in
   `.polymorph/basecamp/scenarios.toml` (script, tool, command or file path, expected
   `allow`/`ask`/`deny`/`warn`/`remind`) against the repo's hook scripts, with a harness's
