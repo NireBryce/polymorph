@@ -234,6 +234,7 @@ idempotent section to `.gitignore`. See [the CLI reference](cli.md#equip).
   coverage/NAME.toml     what one harness honours of the discover-and-report kinds (see [Inventory](#inventory-and-the-gap-report))
   decisions/NAME.toml    answers to generation-time mismatches (see below)
   hook-reads.toml        fields a hook script reads beyond its tool classes' defaults
+  scenarios.toml         what each hook should decide, and which prompts should load which skill
   loadout.toml           equip's provenance manifest: per issued artifact its sha256 and source; per symlink made its target
   generated/NAME/        planned, not built
 ```

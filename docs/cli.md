@@ -322,6 +322,32 @@ stderr and the call goes on. The repo is `--repo` or the nearest ancestor of the
 directory with an `.agents/` folder; the mapping is looked up the way the adapter does it.
 Format and rules: [SPEC, The skill-load record](SPEC.md#the-skill-load-record).
 
+## `manage scenarios`
+
+```
+polymorph manage scenarios [--repo .] [--harness NAME]
+```
+
+Replays the hook scenarios in `.polymorph/basecamp/scenarios.toml` against the repo's own
+hook scripts, so a rename or a harness update that changes what a guard decides shows up
+before a session does. Each scenario names a script under `.agents/hooks/`, a tool, a
+command or file path, and the expected outcome (`allow`, `ask`, `deny`, `warn`, `remind`).
+`--harness NAME` sets the `GUARD_*` variables from that mapping (default `claude`), so a
+guard that hardens an ask to a deny where `ask = false` can be checked as such. It runs the
+hook scripts; it runs no model and no harness.
+
+```
+$ polymorph manage scenarios
+ok    hook  force push asks: ask
+FAIL  hook  stash drop asks: want ask, got deny (This permanently discards stashed changes ...)
+skip  skill a bare push goes through ship: needs a live harness; not run
+1 passed, 1 failed, 1 not run
+```
+
+Exit 0 when every hook scenario matched, 1 when one did not, 2 when the file is missing or
+invalid. Skill scenarios (`skills`, `query`, `files`, `expected_behavior`) are validated and
+listed as not run. File format: [SPEC, Evaluation scenarios](SPEC.md#evaluation-scenarios).
+
 ## `manage validate`
 
 ```

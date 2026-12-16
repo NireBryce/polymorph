@@ -1,0 +1,44 @@
+# Evaluation scenarios for this repository's own hooks and skills (polymorph manage
+# scenarios; format in docs/SPEC.md, "Evaluation scenarios"). Hook scenarios run the
+# guard offline; pick commands whose answer does not depend on the working tree's state.
+schema = 1
+
+[[hook]]
+name = "git status passes"
+script = ".agents/hooks/git-guard-pretooluse.sh"
+tool = "Bash"
+command = "git status --short"
+expect = "allow"
+
+[[hook]]
+name = "force push asks"
+script = ".agents/hooks/git-guard-pretooluse.sh"
+tool = "Bash"
+command = "git push --force origin feat/x"
+expect = "ask"
+
+[[hook]]
+name = "force-with-lease push passes"
+script = ".agents/hooks/git-guard-pretooluse.sh"
+tool = "Bash"
+command = "git push --force-with-lease origin feat/x"
+expect = "allow"
+
+[[hook]]
+name = "stash drop asks"
+script = ".agents/hooks/git-guard-pretooluse.sh"
+tool = "Bash"
+command = "git stash drop"
+expect = "ask"
+
+[[skill]]
+name = "a bare push goes through ship"
+skills = ["ship"]
+query = "push"
+expected_behavior = ["loads the ship skill", "opens a PR instead of pushing to experimental or main"]
+
+[[skill]]
+name = "branching work gets a worktree"
+skills = ["use-a-worktree"]
+query = "fix the typo in docs/cli.md and commit it"
+expected_behavior = ["loads use-a-worktree before the first commit", "commits in a worktree, not the shared checkout"]

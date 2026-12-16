@@ -45,6 +45,10 @@ reference-check:
 self-check:
     python3 scripts/self_check.py
 
+# Replay .polymorph/basecamp/scenarios.toml's hook scenarios against this repo's own guard (needs jq, as the guard does); skill scenarios are listed, not run
+scenarios:
+    PYTHONPATH=src python3 -m polymorph manage scenarios
+
 # Add, read, archive, prune, flag or resolve agent-log entries (vendor/backchannel; style guide in NireBryce/backchannel); try `just agent-log read`
 agent-log *args:
     python3 vendor/backchannel/agent_log.py "$@"

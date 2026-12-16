@@ -35,6 +35,10 @@ def _parser() -> argparse.ArgumentParser:
     conformance_parser = manage_subparsers.add_parser("conformance", help="run fixtures against mappings")
     conformance_parser.add_argument("--harness", default=None, help="replay only this harness's fixtures (default: all)")
 
+    scenarios_parser = manage_subparsers.add_parser("scenarios", help="replay the hook scenarios in .polymorph/basecamp/scenarios.toml against the repo's hook scripts (runs them; no model, no harness)")
+    scenarios_parser.add_argument("--repo", default=".", help="repository root (default .)")
+    scenarios_parser.add_argument("--harness", default="claude", help="harness whose mapping sets the GUARD_* variables the hooks see (default claude)")
+
     adopt_parser = manage_subparsers.add_parser("adopt", help="move agent files at rest into the basecamp store and symlink them back")
     adopt_parser.add_argument("--repo", default=".", help="repository root (default .)")
     adopt_parser.add_argument("--dry-run", action="store_true", help="report what would move and link; write nothing")
@@ -400,6 +404,14 @@ def _cmd_validate(args) -> int:
     return 0
 
 
+def _cmd_scenarios(args) -> int:
+    from .scenarios import run_scenarios
+
+    lines, code = run_scenarios(args.repo, args.harness)
+    print("\n".join(lines))
+    return code
+
+
 def _cmd_conformance(args) -> int:
     from .conformance import run_fixtures
 
@@ -432,7 +444,8 @@ def main(argv: list[str] | None = None) -> int:
         raise
     if args.cmd == "manage":
         handler = {"generate": _cmd_generate, "check": _cmd_check, "validate": _cmd_validate,
-                   "conformance": _cmd_conformance, "adopt": _cmd_adopt}[args.mcmd]
+                   "conformance": _cmd_conformance, "adopt": _cmd_adopt,
+                   "scenarios": _cmd_scenarios}[args.mcmd]
     else:
         handler = {
             "adapter": _cmd_adapter, "discover": _cmd_discover, "capture": _cmd_capture,

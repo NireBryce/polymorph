@@ -159,6 +159,7 @@ the adapter, so `validate` rejects any `payload_out.ask` entry on such a mapping
   coverage/NAME.toml     # what one harness honours of the discover-and-report kinds; overrides built-in, with a warning
   decisions/NAME.toml    # answers to generation-time mismatches; see "Decisions"
   hook-reads.toml        # fields a hook script reads beyond its tool classes' defaults; see "Decisions"
+  scenarios.toml         # hook and skill evaluation scenarios; see "Evaluation scenarios"
   loadout.toml           # equip's provenance manifest: per issued artifact its sha256, source, and the mapping-path + mapping-hash it was generated from; per made symlink its target
   generated/NAME/        # generated shims and plugin files (planned)
 ```
@@ -234,6 +235,48 @@ Emit-only: the key is referenced by path and its contents are never read, printe
 moved; no file is written; there is no daemon. A missing harness section that a mapping
 backs is valid but emits no markers. Owner: `env.py`.
 
+## Evaluation scenarios
+
+`.polymorph/basecamp/scenarios.toml` (schema 1, closed-world: an unknown key is an error)
+lists what a repository's hooks should decide and which prompts should load which skill
+(issue #136). It is data, validated and never executed.
+
+```toml
+schema = 1
+
+[[hook]]
+name = "force push asks"                          # unique among hook scenarios
+script = ".agents/hooks/git-guard-pretooluse.sh"  # must resolve to a file under .agents/hooks/
+event = "pre_tool"                                # canonical event; default pre_tool
+tool = "Bash"                                     # canonical tool name (optional)
+command = "git push --force origin feat/x"        # tool_input.command (optional)
+file_path = "src/app.py"                          # tool_input.file_path (optional)
+cwd = "."                                         # repo-relative; default the repo root
+expect = "ask"                                    # allow | ask | deny | warn | remind
+
+[[skill]]
+name = "a bare push goes through ship"
+skills = ["ship"]
+query = "push"
+files = ["README.md"]                             # optional
+expected_behavior = ["loads the ship skill"]
+```
+
+`polymorph manage scenarios [--repo .] [--harness NAME]` runs each hook scenario offline:
+it hands the script the canonical payload (`session_id`, `cwd`, `hook_event_name`,
+`tool_name`, `tool_input`) on stdin, with the `GUARD_*` variables of the harness's mapping
+(default `claude`, looked up as the adapter does) and `CLAUDE_PROJECT_DIR` set to the repo.
+The outcome is the canonical answer's kind: exit 2 is `deny`; a JSON answer is classified as
+the adapter does (`permissionDecision`, `decision: "block"`, `additionalContext` -> `warn`,
+`systemMessage` -> `remind`); no output, or an explicit allow, is `allow`. A missing
+script, another exit code, a 60 second timeout, or stdout that is not a JSON object is
+`error`, which matches no expectation. It prints one line per scenario (`ok`, `FAIL` with
+the wanted and observed outcome and the reason, or `skip` for a skill scenario) and a
+summary, and exits 0 when every hook scenario matched, 1 when one did not, 2 on an invalid
+or missing file. It runs the repository's hook scripts, which `check` never does, and no
+model or harness. Skill scenarios need a live harness and are listed as not run: no runner
+for them is built, because it would spend the user's money. Owner: `scenarios.py`.
+
 ## The skill-load record
 
 A repository that ships skills can ask every harness it generates for to append one line
@@ -284,6 +327,7 @@ polymorph manage generate [--repo .] [--harness NAME ...] [--check] [--mappings 
 polymorph adapter --harness NAME [--mappings DIR] [--trust-dir DIR ...] [--fail-open] -- SCRIPT
 polymorph record-skill-load --harness NAME [--repo DIR] -- LOG   # a generated hook runs it: appends one skill-load line; always exit 0
 polymorph manage validate FILE.toml
+polymorph manage scenarios [--repo .] [--harness NAME]   # replays hook scenarios against the repo's hook scripts; skill scenarios listed, not run
 polymorph manage conformance [--harness NAME]
 polymorph manage check [--repo .] [--harness NAME ...] [--format text|json|sarif] [--strict]
 polymorph equip --harness NAME [--repo .] [--dry-run] [--gitignore] [--no-links]
