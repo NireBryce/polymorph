@@ -90,6 +90,29 @@ covered.
   and only with the `claude-settings` and `claude-like` templates.
 - Hooks must be a single bare script path; commands with arguments are refused.
 
+### What reaches the model on a denied call
+
+A hook that delivers a reminder through `additionalContext` and records it as shown can
+lose the reminder when the same call is denied, depending on the harness (issue #138).
+polymorph generates no deny output of its own and does not merge a reminder into a deny
+reason; a guard that needs the reminder delivered puts it in the deny reason itself. What
+is known per channel:
+
+| Channel on a denied `PreToolUse` call | Claude Code | ZCode |
+|---|---|---|
+| deny with a reason (issue #138 does not say whether JSON or exit 2) | the reason reaches the model (2.1.314) | see the next two rows |
+| JSON `permissionDecision: "deny"` with `permissionDecisionReason` | blocks; the reason reaches the model (Claude Code's hook documentation; not observed here) | ignored: the call runs, no text reaches the model (3.17.2, 2026-11-04) |
+| exit 2 with stderr | blocks; stderr reaches the model (Claude Code's hook documentation; not observed here) | blocks; the stderr line is the whole tool result (3.17.2, 2026-11-04) |
+| `additionalContext` from a second hook on the same call | reaches the model with the deny reason (2.1.314, two parallel `PreToolUse` hooks, one deny and one context) | not observed; with an exit 2 deny, unknown |
+| `additionalContext` from the denying hook itself | not observed | not observed |
+| `systemMessage` | not observed on a denied call | not observed on a denied call |
+
+The ZCode cells rest on [observed-zcode-session.md](observed-zcode-session.md): JSON
+permission answers were ignored, and an injected `UserPromptSubmit` stdout line never
+landed, so a reminder that depends on JSON output should be assumed lost there until a
+live session shows otherwise. Under ZCode the one channel seen to reach the model on a
+block is the stderr of an exit 2.
+
 ### Built-in memory
 
 polymorph's output — and the loadouts the [loadout pivot plan](plan-loadout-pivot.md)
