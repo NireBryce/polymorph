@@ -61,6 +61,13 @@ def classify_matcher(matcher: str | None) -> tuple[str, ...]:
 def resolve_script(command: str, repo: Path) -> str:
     """Extract the script path from a hook command; refuse anything outside hooks dir."""
     repo = repo.resolve()
+    if "CLAUDE_SKILL_DIR" in command:
+        # Claude Code substitutes ${CLAUDE_SKILL_DIR} only in a skill's content and its
+        # frontmatter (hooks, allowed-tools); in a settings hook it is unset (issue #137)
+        raise ReaderError(
+            f"hook command {command!r} names ${{CLAUDE_SKILL_DIR}}, which Claude Code sets only "
+            "inside a skill (its SKILL.md text and frontmatter), not for a settings hook; "
+            f"use \"$CLAUDE_PROJECT_DIR/{HOOKS_DIR}/<script>\" here")
     expanded = command.replace("${CLAUDE_PROJECT_DIR}", str(repo)).replace(
         "$CLAUDE_PROJECT_DIR", str(repo)
     )

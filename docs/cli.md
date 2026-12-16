@@ -35,6 +35,9 @@ Output, per target: `[NAME] wrote|would write|unchanged PATH (DRIFT|ok)`, then i
 lines:
 
 - `warning:` the mapping has no `verified` field.
+- `warning: skill loads are not recorded for this harness` -- `skill_log` is set in
+  `config.toml` and the target's mapping has no `[skill_load]` table, so no recorder hook
+  is written for it ([`record-skill-load`](#record-skill-load)).
 - `warning: sessions already running will not load the new hooks; restart the session` --
   printed under the `wrote` and `unchanged` lines of a run that wrote or found the config
   already generated (`--check` prints nothing: it writes nothing). Hook wiring is read when a
@@ -297,6 +300,53 @@ because the guard hook could not run (...)`, through the mapping's deny route, e
 writes it into the command for targets listed under `fail_open` in `config.toml`. The `--`
 is required. Details and failure behaviour:
 [Concepts](concepts.md#delivery-direct-and-adapter).
+
+## `record-skill-load`
+
+```
+polymorph record-skill-load --harness NAME [--repo DIR] -- LOG
+```
+
+The skill-load recorder. `manage generate` registers it on the event and matcher the
+mapping's `[skill_load]` table names when `config.toml` sets `skill_log`; you rarely run it
+by hand. It reads the harness payload on stdin, takes the skill name and session id from
+the table's dotted paths, and appends one line to LOG:
+
+```
+{"harness": "claude", "session": "SESSION", "skill": "ship", "ts": "2026-12-15T10:00:00Z"}
+```
+
+No skill arguments and no tool output are written. It prints nothing on stdout and always
+exits 0: a fault prints `polymorph record-skill-load: skill load not recorded: REASON` on
+stderr and the call goes on. The repo is `--repo` or the nearest ancestor of the working
+directory with an `.agents/` folder; the mapping is looked up the way the adapter does it.
+Format and rules: [SPEC, The skill-load record](SPEC.md#the-skill-load-record).
+
+## `manage scenarios`
+
+```
+polymorph manage scenarios [--repo .] [--harness NAME]
+```
+
+Replays the hook scenarios in `.polymorph/basecamp/scenarios.toml` against the repo's own
+hook scripts, so a rename or a harness update that changes what a guard decides shows up
+before a session does. Each scenario names a script under `.agents/hooks/`, a tool, a
+command or file path, and the expected outcome (`allow`, `ask`, `deny`, `warn`, `remind`).
+`--harness NAME` sets the `GUARD_*` variables from that mapping (default `claude`), so a
+guard that hardens an ask to a deny where `ask = false` can be checked as such. It runs the
+hook scripts; it runs no model and no harness.
+
+```
+$ polymorph manage scenarios
+ok    hook  force push asks: ask
+FAIL  hook  stash drop asks: want ask, got deny (This permanently discards stashed changes ...)
+skip  skill a bare push goes through ship: needs a live harness; not run
+1 passed, 1 failed, 1 not run
+```
+
+Exit 0 when every hook scenario matched, 1 when one did not, 2 when the file is missing or
+invalid. Skill scenarios (`skills`, `query`, `files`, `expected_behavior`) are validated and
+listed as not run. File format: [SPEC, Evaluation scenarios](SPEC.md#evaluation-scenarios).
 
 ## `manage validate`
 

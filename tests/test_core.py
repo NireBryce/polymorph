@@ -100,6 +100,22 @@ class ReaderTests(Base):
         with self.assertRaises(ReaderError):
             read_claude(self.repo)
 
+    def test_skill_dir_variable_refused_with_its_scope(self):
+        # ${CLAUDE_SKILL_DIR} is substituted only in skill content and skill frontmatter
+        # (issue #137); a settings hook that names it gets the generic "outside" or
+        # "metacharacters" refusal unless the reader says which variable belongs there
+        settings_path = self.repo / ".agents/settings.json"
+        settings = json.loads(settings_path.read_text())
+        for command in ('"${CLAUDE_SKILL_DIR}/scripts/render.sh"',
+                        '"$CLAUDE_SKILL_DIR/scripts/render.sh"'):
+            settings["hooks"]["SessionStart"][0]["hooks"][0]["command"] = command
+            settings_path.write_text(json.dumps(settings))
+            with self.subTest(command=command):
+                with self.assertRaises(ReaderError) as ctx:
+                    read_claude(self.repo)
+                self.assertIn("CLAUDE_SKILL_DIR", str(ctx.exception))
+                self.assertIn("$CLAUDE_PROJECT_DIR", str(ctx.exception))
+
     def test_script_name_metacharacters_refused(self):
         # each command parses to a single shlex token, so the bare-script rule
         # alone would pass it; the characters reach generated command lines

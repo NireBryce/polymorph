@@ -126,6 +126,13 @@ a patch-style edit tool's text (`*** Update File: path` lines) into `tool_input.
 and `tool_input.file_paths`. The registry is fixed in code; an unknown name fails
 validation.
 
+`[skill_load]` (optional) says where the harness signals that a skill was loaded, for the
+skill-load record (`skill_log` in `config.toml`): `event` (native event, required),
+`matcher` (native tool name, optional), `skill` (dotted path to the skill name, required),
+and `session` (dotted path to the session id, optional). Leave it out until a session has
+shown the signal: without it `generate` says skill loads are not recorded for that harness.
+See [SPEC, The skill-load record](SPEC.md#the-skill-load-record).
+
 ```toml
 [payload_out]
 ```

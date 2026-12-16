@@ -19,7 +19,7 @@ KNOWN_PLACEHOLDERS = {"reason", "context", "message"}
 
 REQUIRED = ("schema", "name", "config_path", "format", "template",
             "tools", "events", "capabilities", "payload_in", "payload_out")
-OPTIONAL = ("verified", "delivery")
+OPTIONAL = ("verified", "delivery", "skill_load")
 DELIVERIES = ("adapter", "direct")
 # Keys a mapping no longer takes, with where their information belongs now. Both were
 # validated and never read (#123); what a harness reads is its coverage table's job.
@@ -228,7 +228,39 @@ def validate_mapping(src: Any) -> list[str]:
                 if kind in ("deny", "ask") and "exit" not in spec:
                     errs.append(f"payload_out.{kind}.exit is missing and must be 2 "
                                 f"(the default exit 0 renders the {kind} as an allow)")
+    errs += skill_load_errors(mapping.get("skill_load"))
     errs += deny_route_errors(mapping)
+    return errs
+
+
+SKILL_LOAD_KEYS = ("event", "matcher", "skill", "session")
+_NATIVE_EVENT = re.compile(r"^[A-Za-z][A-Za-z0-9_.:-]*$")
+
+
+def skill_load_errors(table: Any) -> list[str]:
+    """[skill_load] (optional): where a harness signals a skill load (issue #135).
+
+    event and matcher are native names the generator writes into the hook config; skill
+    and session are dotted paths the recorder reads from the payload. All data."""
+    if table is None:
+        return []
+    if not isinstance(table, dict):
+        return ["skill_load must be a table"]
+    errs: list[str] = []
+    _unknown(errs, "skill_load", table, SKILL_LOAD_KEYS)
+    for key in ("event", "skill"):
+        if key not in table:
+            errs.append(f"skill_load.{key} is required")
+    event = table.get("event")
+    if event is not None and (not isinstance(event, str) or not _NATIVE_EVENT.match(event)):
+        errs.append(f"skill_load.event: bad native event name {event!r}")
+    matcher = table.get("matcher")
+    if matcher is not None and (not isinstance(matcher, str) or not _TOOL.match(matcher)):
+        errs.append(f"skill_load.matcher: bad tool name {matcher!r}")
+    for key in ("skill", "session"):
+        value = table.get(key)
+        if value is not None and (not isinstance(value, str) or not _PATH.match(value)):
+            errs.append(f"skill_load.{key}: must be a dotted path, got {value!r}")
     return errs
 
 

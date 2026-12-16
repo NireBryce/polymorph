@@ -229,16 +229,18 @@ idempotent section to `.gitignore`. See [the CLI reference](cli.md#equip).
 
 ```
 .polymorph/basecamp/
-  config.toml            enabled = ["zcode", ...]; fail_open = [...] (optional)
+  config.toml            enabled = ["zcode", ...]; fail_open = [...] (optional); skill_log = "PATH" (optional)
   mappings/NAME.toml     repo-local mapping; overrides a built-in of the same name, with a warning
   coverage/NAME.toml     what one harness honours of the discover-and-report kinds (see [Inventory](#inventory-and-the-gap-report))
   decisions/NAME.toml    answers to generation-time mismatches (see below)
   hook-reads.toml        fields a hook script reads beyond its tool classes' defaults
+  scenarios.toml         what each hook should decide, and which prompts should load which skill
   loadout.toml           equip's provenance manifest: per issued artifact its sha256 and source; per symlink made its target
   generated/NAME/        planned, not built
 ```
 
-`config.toml` accepts only the keys `enabled` and `fail_open`; anything else is an error. Generated harness
+`config.toml` accepts only the keys `enabled`, `fail_open`, and `skill_log`; anything else is an error.
+`skill_log` names the file each skill load is appended to ([skill-load record](cli.md#record-skill-load)). Generated harness
 configs are not stored here: they are written where the harness reads them, at the
 mapping's `config_path` (`.zcode/config.json`, `.claude/settings.json`, ...). Discovery
 logs live in `.polymorph/discovery/` in the directory you ran `discover init` from, kept

@@ -18,7 +18,7 @@ REPO_DIR = ".polymorph/basecamp/mappings"
 
 TOP_KEYS = {
     "schema", "name", "verified", "config_path", "format", "template",
-    "tools", "events", "capabilities", "payload_in", "payload_out", "delivery",
+    "tools", "events", "capabilities", "payload_in", "payload_out", "delivery", "skill_load",
 }
 CAP_KEYS = {"ask", "post_event", "exit_2_blocks", "rewrites_input", "json_answers"}
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
@@ -42,6 +42,7 @@ class Mapping:
     payload_out: dict = field(default_factory=dict)
     delivery: str = "adapter"
     source: str = ""
+    skill_load: dict | None = None  # [skill_load]: where this harness signals a skill load; None = unknown
 
 
 def _unknown(where: str, got, allowed) -> None:
@@ -86,6 +87,7 @@ def parse_mapping(raw: dict, source: str = "") -> Mapping:
         tools=tools, events=dict(events), capabilities=dict(caps),
         payload_in=dict(raw.get("payload_in", {})),
         payload_out=dict(raw.get("payload_out", {})), delivery=delivery, source=source,
+        skill_load=dict(raw["skill_load"]) if "skill_load" in raw else None,
     )
 
 

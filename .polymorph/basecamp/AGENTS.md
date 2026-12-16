@@ -101,6 +101,7 @@ just lint            # byte-compile, stdlib-only imports, no committed build out
 just guards-test     # the agent hook fixtures (.agents/hooks, .githooks): bash, jq and git against throwaway repos; about a minute, so not in `just test`
 just short-names [list PATH | update]   # where the one-letter names are; `update` rewrites the shrink-only baseline after you clean one
 just self-check      # dogfood: shipped mappings validate, fixtures pass, this repo's own agent layout has no coverage gaps
+just scenarios       # replay .polymorph/basecamp/scenarios.toml's hook scenarios against this repo's guard (needs jq); not in preflight
 just agent-log ARGS  # the agent log: add, read, archive, prune, flag, resolve (style guide: backchannel's `style-guide.md`); `just agent-log-check` re-runs its rules over the committed archive; `just vendor-backchannel` refreshes the copy after `nix flake update backchannel`
 just preflight       # test + guards-test + docs + lint + check + self-check + agent-log-check: what CI runs
 just reference       # rewrite docs/usage.md and man/polymorph.1 from the argparse parser (just reference-check: fail if stale)
@@ -129,6 +130,8 @@ exit status separately, or use `set -o pipefail`.
 | `conformance.py` | replay `src/polymorph/fixtures/<harness>/*.json` through a mapping |
 | `decisions.py` | `.polymorph/basecamp/decisions/NAME.toml`: validate, `Mismatch`/`Decision`, the question format |
 | `check.py` | static analysis of a repo's agent config (`polymorph manage check`); runs nothing |
+| `scenarios.py` | `polymorph manage scenarios`: replays `.polymorph/basecamp/scenarios.toml`'s hook scenarios against the repo's hook scripts; skill scenarios listed, not run |
+| `skill_load.py` | the skill-load record: `skill_log` in `config.toml`, a mapping's `[skill_load]`, and `polymorph record-skill-load` |
 | `capture.py`, `capture_drivers.py`, `data/` | `polymorph capture`: scratch dir, fixed steps, confirmation, report; shipped drivers (`opencode`, `claude`, `zcode`) and the plugin template |
 | `probe.py`, `data/probe-guard-hook.py` | `polymorph discover probe`: drives one marker command per decision route through a driver-capable harness; the guard (token-scoped, decode file) and the interpreter fill `[capabilities]` with how each flag was observed; adapters in `ADAPTERS` (zcode only) |
 | `kinds.py` | `KINDS`: the one list of kinds (settings, hooks, skills, rules, memory, the `.claude` directory), each with its treatment (`transliterate`, `link`, `report`) and its source paths; `inventory`, `adopt`, `reader_claude`, and `equip` read paths from it |

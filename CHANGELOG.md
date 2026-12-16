@@ -8,6 +8,19 @@ changed and, from the first release that has users, how it breaks them.
 Changes since 0.0.1.dev0, including fixes from a review of it. Several break existing
 use; each entry that does says what breaks.
 
+- **`polymorph manage scenarios`:** replays the hook scenarios in
+  `.polymorph/basecamp/scenarios.toml` (script, tool, command or file path, expected
+  `allow`/`ask`/`deny`/`warn`/`remind`) against the repo's hook scripts, with a harness's
+  `GUARD_*` variables; one line per scenario, exit 1 on a mismatch. Skill scenarios are
+  validated and listed as not run (#136).
+- **The skill-load record:** `skill_log = "PATH"` in `.polymorph/basecamp/config.toml`
+  makes `manage generate` add a hook that appends one `{harness, session, skill, ts}` line
+  per skill load, through the new `polymorph record-skill-load`, for every target whose
+  mapping has the new optional `[skill_load]` table (only `claude` today); other targets
+  get a warning. Without `skill_log`, output does not change (#135).
+- **`${CLAUDE_SKILL_DIR}` in a settings hook** is refused with a message that names
+  `$CLAUDE_PROJECT_DIR`, instead of as a script outside `.agents/hooks/` (#137).
+
 - **`equip --kinds A,B`:** equip only some kinds. The hook config is written only when
   `settings` or `hooks` is named; links and gaps cover only the kinds named. Without the
   flag, `equip` does what it did.
