@@ -1,8 +1,10 @@
 {
-  "commit": "9446d707fef733f9d37a29d9fae0aa25b9d7debbe561005066cafb4c79ff27a8",
+  "commit": "a325370de76688aaca7e23348ca759dd8136b68cfb23178306447a661681e1bd",
   "files": {
     "helen.py": "d7e4ce2170c2d91e92cccfb731d80c9639d4d8e03979210af9800d1648b8973d",
     "skills/remote/boyscouting/SKILL.md": "d29750ca27817fb67c348ad7f0e883136d3800199d2b96833f8ac9d72e865ded",
+    "skills/remote/investigate-bug/SKILL.md": "3e3354b30cd27d38de74767822d25b191e52da7727a810c9cf4983ba026d49d2",
+    "skills/remote/investigate-bug/scripts/find_records.py": "bed23b61fa1abcd9e3e93765f2e1f0cc180e889c6a7e98dc6fbd812d22f1aacc",
     "skills/remote/propose-issue/SKILL.md": "af48273e5916022d23b8b4b70e8d50eca51439566e29a1c4c2a22f443605318f",
     "skills/remote/propose-issue/scripts/check_draft.py": "0efa869af3c692c65046fb626e50edd31d4eb9821d4ade5ff399b4d7805c4d25",
     "skills/remote/use-a-worktree/SKILL.md": "8eb470e87bcde6ab6e159b539675089b7f59e7df374fc2f1fe969c333778f548",
