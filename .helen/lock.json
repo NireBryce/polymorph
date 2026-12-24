@@ -1,0 +1,8 @@
+{
+  "commit": "802b2aa59e7c820de27aac6bbd6f5df9ea52174443c9d9b632864eb863051429",
+  "files": {
+    "helen.py": "d7e4ce2170c2d91e92cccfb731d80c9639d4d8e03979210af9800d1648b8973d",
+    "skills/remote/use-a-worktree/SKILL.md": "8eb470e87bcde6ab6e159b539675089b7f59e7df374fc2f1fe969c333778f548",
+    "skills/remote/use-a-worktree/scripts/worktree.py": "9f09a435cf2f7cf611c806c8613fb07ca3f7c04b44e61e7322e1079915dadd2a"
+  }
+}

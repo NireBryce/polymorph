@@ -61,8 +61,16 @@ agent-log-check:
 vendor-backchannel *args:
     python3 scripts/vendor_backchannel.py "$@"
 
+# The skills shared through github.com/NireBryce/helen: check the copies, or fetch newer ones (`just helen sync --update`, network)
+helen *args:
+    python3 .helen/helen.py "$@"
+
+# Fail if a shared skill's copy was edited or its link is missing
+helen-check:
+    python3 .helen/helen.py check
+
 # Everything CI runs. Without just: python3 scripts/run_recipe.py preflight
-preflight: test guards-test docs lint check self-check agent-log-check
+preflight: test guards-test docs lint check self-check agent-log-check helen-check
 
 # Point git at .githooks (pre-commit runs docs and lint; commit-msg fixes the Claude trailer and refuses faces)
 install-hooks:

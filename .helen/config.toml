@@ -1,0 +1,9 @@
+# Shared skills copied from https://github.com/NireBryce/helen. `just helen sync`
+# writes skills/remote/, lock.json, and helen.py: change those in helen, and put what is
+# true only here in skills/extensions/<name>.md.
+skills = ["use-a-worktree"]
+
+[use-a-worktree]
+base = "origin/experimental"
+root = "/tmp"
+protected = ["experimental"]

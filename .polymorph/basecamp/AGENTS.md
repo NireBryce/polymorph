@@ -103,7 +103,8 @@ just short-names [list PATH | update]   # where the one-letter names are; `updat
 just self-check      # dogfood: shipped mappings validate, fixtures pass, this repo's own agent layout has no coverage gaps
 just scenarios       # replay .polymorph/basecamp/scenarios.toml's hook scenarios against this repo's guard (needs jq); preflight runs them inside guards-test
 just agent-log ARGS  # the agent log: add, read, archive, prune, flag, resolve (style guide: backchannel's `style-guide.md`); `just agent-log-check` re-runs its rules over the committed archive; `just vendor-backchannel` refreshes the copy after `nix flake update backchannel`
-just preflight       # test + guards-test + docs + lint + check + self-check + agent-log-check: what CI runs
+just helen ARGS      # the skills shared through helen: `sync --update` fetches newer ones (network); `just helen-check` fails when a copy was edited
+just preflight       # test + guards-test + docs + lint + check + self-check + agent-log-check + helen-check: what CI runs
 just reference       # rewrite docs/usage.md and man/polymorph.1 from the argparse parser (just reference-check: fail if stale)
 just install-hooks   # point git at .githooks (pre-commit runs docs and lint; commit-msg fixes the Claude trailer and refuses faces); the SessionStart hook does this when it is unset
 just ci-wait [PR|BRANCH]   # wait for CI on the head commit: prints `sha7 status conclusion` and mergeStateStatus; exit 0 only if the PR head is the branch's tip on origin (or --expect-sha), success, and CLEAN (--timeout, default 900s)
@@ -145,6 +146,7 @@ exit status separately, or use `set -o pipefail`.
 | `tests/` | `test_*.py` unit tests, `fixture_repo/` a sample agent config, `docs.py` the doc checks, `hooks/test_guards.py` the hook fixtures (`just guards-test`; not under `just test`) |
 | `docs/` | `SPEC.md` (contract), `cli.md`, notes on observed harnesses |
 | `wiki/` | `agents-lessons-learned.md` (mistakes, one line each, with its Home), `patterns.md` (how the repo is developed with agents), `code-style.md`, `risk-and-impact.md` (the 1-10 scale every PR body and change-proposing issue ends with), `behavior-NAME.md` (what a harness reads and how its hooks behave, gathered before its modules are written), and `agent-log/BRANCH.log` (the committed archive of the agent log, written by `just agent-log archive`) |
+| `.helen/` | skills shared with other repos: `config.toml` lists them, `skills/extensions/` holds what is true only here |
 | `.github/` | CI (`check.yml` runs `just preflight`), PR and issue templates |
 | `.agents/settings.json`, `.agents/hooks/` | this repo's own Claude Code settings (`.claude/settings.json` links to it): the trailer, `skillOverrides` turning off Claude Code's built-in `ship-local` so the repo's `ship` is listed, and two hooks: `session-start.sh` (branch, worktree, dirty count; sets `core.hooksPath`) and `git-guard-pretooluse.sh` (denies a destructive git command on a dirty tree, asks on force push, `branch -D`, `stash drop`, and the like). Both ported from NireBryce/nixos-configs; fixes go upstream too |
 | `.githooks/` | pre-commit (docs, lint, faces, one-letter names) and commit-msg (Claude trailer, faces); `just install-hooks` or the SessionStart hook wires them |
@@ -171,6 +173,11 @@ exit status separately, or use `set -o pipefail`.
 | `note-a-pattern` | proposing a development pattern for the wiki when you notice one |
 | `boyscouting` | small, local fixes in a file you are already changing, in the same commit |
 | `handoff` | ending a session with a PR whose body is the handoff note |
+
+`use-a-worktree` is a link to a copy of [helen](https://github.com/NireBryce/helen)'s
+skill in `.helen/skills/remote/`. Do not edit the copy: `just helen-check` fails on it. Put
+what is true only here in `.helen/skills/extensions/use-a-worktree.md`, which the skill's
+first step reads.
 
 ## Before calling it done
 
