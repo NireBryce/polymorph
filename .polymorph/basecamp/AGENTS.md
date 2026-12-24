@@ -174,7 +174,7 @@ exit status separately, or use `set -o pipefail`.
 | `boyscouting` | small, local fixes in a file you are already changing, in the same commit |
 | `handoff` | ending a session with a PR whose body is the handoff note |
 
-`use-a-worktree`, `propose-issue`, and `boyscouting` are links to copies of
+`use-a-worktree`, `propose-issue`, `boyscouting`, and `investigate-bug` are links to copies of
 [helen](https://github.com/NireBryce/helen)'s skills in `.helen/skills/remote/`. Do not edit
 a copy: `just helen-check` fails on it. Put what is true only here in
 `.helen/skills/extensions/<name>.md`, which the skill's first step reads.
