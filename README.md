@@ -44,7 +44,7 @@ The full list is in [Vocabulary](docs/vocabulary.md).
 | **canonical config** | The harness-neutral form of the repo's hooks and settings, read from the Claude Code layout. |
 | **mapping** | A TOML file (`schema = 1`) describing one harness: config path, tool and event names, capabilities, payload layout, answer format. Data only; nothing in it is executed. |
 | **coverage table** | A per-harness TOML file listing which kinds of repo files (skills, rules, and so on) the harness reads. A kind the repo has and the table lacks is a gap. |
-| **basecamp** | The repo's store of canonical agent files at `.polymorph/basecamp/`. The paths agents expect (`AGENTS.md`, `.agents/skills/`) are symlinks into it. |
+| **basecamp** | The repo's store of canonical agent files at `.polymorph/basecamp/`. The paths agents expect (`AGENTS.md`, `.agents/rules/`) are symlinks into it. Skills stay in `.agents/skills/`. |
 | **loadout** | What polymorph hands a harness: generated hook configs, pointers to basecamp files, the env contract, and the gap report. |
 | **equip** | The verb: `polymorph equip --harness NAME` writes the loadout for one harness. |
 | **gap report** | The part of the loadout naming what the harness will silently ignore even after equipping. |

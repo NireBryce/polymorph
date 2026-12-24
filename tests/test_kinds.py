@@ -24,10 +24,10 @@ class KindsTableTests(unittest.TestCase):
                 if source.store is not None:
                     self.assertNotIn("..", PurePosixPath(source.store).parts, source)
 
-    def test_only_link_kinds_are_moved_into_the_store(self):
-        for kind in kinds.KINDS:
-            for source in kind.sources:
-                self.assertEqual(source.store is not None, kind.treatment == kinds.LINK, (kind.name, source))
+    def test_only_memory_files_and_rules_are_moved_into_the_store(self):
+        self.assertEqual({kind.name for kind in kinds.KINDS for source in kind.sources if source.store is not None},
+                         {"memory", "rules"})
+        self.assertTrue(all(source.store for name in ("memory", "rules") for source in kinds.kind_named(name).sources))
 
     def test_the_paths_polymorph_reads_are_the_ones_it_always_read(self):
         self.assertEqual(reader_claude.SETTINGS, ".agents/settings.json")
@@ -45,11 +45,10 @@ class ReadersOfTheListTests(unittest.TestCase):
         self.assertEqual([field.name for field in dataclasses.fields(inventory.Inventory)], list(inventory.KINDS))
         self.assertEqual(inventory.CAP_KEYS, inventory.KINDS)
 
-    def test_adopt_moves_what_it_always_moved_in_the_same_order(self):
+    def test_adopt_moves_the_memory_files_then_the_rules(self):
         self.assertEqual(adopt.CANDIDATES, (
             ("memory", "AGENTS.md", "AGENTS.md"),
             ("memory", "CLAUDE.md", "CLAUDE.md"),
-            ("skills", ".agents/skills", "skills"),
             ("rules", ".claude/rules", "rules/claude"),
             ("rules", ".agents/rules", "rules/agents"),
         ))

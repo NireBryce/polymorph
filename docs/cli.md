@@ -222,9 +222,17 @@ polymorph manage adopt [--repo .] [--dry-run] [--no-links]
 Moves a repo's agent files at rest into the basecamp store and replaces each original path
 with a relative symlink into it — the maintainer-side conversion that puts a repo into
 store-and-symlink shape (issue #24). Candidates: `AGENTS.md`, `CLAUDE.md`,
-`.agents/skills/` (to `skills/`), `.claude/rules/` and `.agents/rules/` (to
-`rules/claude/`, `rules/agents/`). Hook scripts and `.agents/settings.json` are never
-touched: they stay where the harness reads them.
+`.claude/rules/` and `.agents/rules/` (to `rules/claude/`, `rules/agents/`). Hook scripts,
+`.agents/settings.json`, and `.agents/skills/` are never touched: they stay where the
+harness reads them, and a tool such as [helen](https://github.com/NireBryce/helen) can
+keep the skills. A repo whose skills an older `adopt` moved into the store keeps working.
+To move them back:
+
+```sh
+git rm --cached .agents/skills
+rm .agents/skills
+git mv .polymorph/basecamp/skills .agents/skills
+```
 
 Per candidate it prints one of `moved|already|absent|refused [kind] PATH`, then a count
 line. Refusals (per path; exit 1 when any): a path that is already a symlink is left alone

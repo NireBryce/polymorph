@@ -8,6 +8,12 @@ changed and, from the first release that has users, how it breaks them.
 Changes since 0.0.1.dev0, including fixes from a review of it. Several break existing
 use; each entry that does says what breaks.
 
+- **`manage adopt` leaves `.agents/skills/` in place (breaking):** it moves only memory
+  files and rules into the store. Which skills a repo has now belongs to the repo or to a
+  tool that keeps them, such as helen, whose links a move would break. Breaks: a script
+  that expects `adopt` to create `.polymorph/basecamp/skills/`. A repo whose skills were
+  moved before keeps working; `docs/cli.md`, `manage adopt`, says how to move them back.
+
 - **`check` warns `skill-load-unrecorded`** for a target whose mapping has no
   `[skill_load]` while `skill_log` is set. Breaks: `check --strict` fails for such a
   target (today `zcode` and `gemini`). `generate` adds a `note:` that a `direct` target's

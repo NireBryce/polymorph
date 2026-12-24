@@ -44,7 +44,7 @@ class AdoptTests(unittest.TestCase):
         self.assertTrue(r.ok())
         self.assertEqual([(a.kind, a.path) for a in r.moved],
                          [("memory", "AGENTS.md"), ("memory", "CLAUDE.md"),
-                          ("skills", ".agents/skills"), ("rules", ".claude/rules")])
+                          ("rules", ".claude/rules")])
         self.assertEqual([a for a in r.absent], [("rules", ".agents/rules")])
         for at_rest, store in (("AGENTS.md", ".polymorph/basecamp/AGENTS.md"),
                                ("CLAUDE.md", ".polymorph/basecamp/CLAUDE.md")):
@@ -52,14 +52,42 @@ class AdoptTests(unittest.TestCase):
             self.assertTrue((self.repo / at_rest).is_symlink())
             self.assertEqual(os.path.realpath(self.repo / at_rest),
                              os.path.realpath(self.repo / store))
-        self.assertTrue((self.repo / ".polymorph/basecamp/skills/alpha/SKILL.md").is_file())
-        self.assertTrue((self.repo / ".agents/skills").is_symlink())
         self.assertTrue((self.repo / ".polymorph/basecamp/rules/claude/keep.md").is_file())
         self.assertTrue((self.repo / ".claude/rules").is_symlink())
         # links are relative
         self.assertEqual(os.readlink(self.repo / "AGENTS.md"), ".polymorph/basecamp/AGENTS.md")
-        self.assertEqual(os.readlink(self.repo / ".agents/skills"),
-                         "../.polymorph/basecamp/skills")
+        self.assertEqual(os.readlink(self.repo / ".claude/rules"),
+                         "../.polymorph/basecamp/rules/claude")
+
+    def test_adopt_leaves_skills_where_they_are(self):
+        result = adopt.adopt(self.repo)
+        self.assertTrue(result.ok())
+        self.assertFalse((self.repo / ".agents/skills").is_symlink())
+        self.assertTrue((self.repo / ".agents/skills/alpha/SKILL.md").is_file())
+        self.assertFalse((self.repo / ".polymorph/basecamp/skills").exists())
+        reported = [entry.kind for entry in result.moved]
+        reported += [entry[0] for entry in result.already + result.absent + result.refused]
+        self.assertNotIn("skills", reported)
+
+    def test_adopt_leaves_skills_that_another_tool_keeps(self):
+        # the layout helen writes: a link per skill, into its own directory
+        kept = self.repo / ".helen/skills/remote/shared"
+        kept.mkdir(parents=True)
+        (kept / "SKILL.md").write_text("shared\n")
+        link = self.repo / ".agents/skills/shared"
+        link.symlink_to("../../.helen/skills/remote/shared")
+        self.assertTrue(adopt.adopt(self.repo).ok())
+        self.assertEqual(os.readlink(link), "../../.helen/skills/remote/shared")
+        self.assertEqual((self.repo / ".claude/skills/shared/SKILL.md").read_text(), "shared\n")
+
+    def test_a_repo_whose_skills_were_moved_before_keeps_working(self):
+        store = self.repo / ".polymorph/basecamp"
+        store.mkdir(parents=True)
+        shutil.move(str(self.repo / ".agents/skills"), str(store / "skills"))
+        (self.repo / ".agents/skills").symlink_to("../.polymorph/basecamp/skills")
+        self.assertTrue(adopt.adopt(self.repo).ok())
+        self.assertEqual(os.readlink(self.repo / ".agents/skills"), "../.polymorph/basecamp/skills")
+        self.assertTrue((self.repo / ".claude/skills/alpha/SKILL.md").is_file())
 
     def test_adopt_never_touches_hooks_or_settings(self):
         adopt.adopt(self.repo)
@@ -74,14 +102,14 @@ class AdoptTests(unittest.TestCase):
         self.assertEqual(r.moved, [])
         self.assertEqual({(k, p) for k, p, _ in r.already},
                          {("memory", "AGENTS.md"), ("memory", "CLAUDE.md"),
-                          ("skills", ".agents/skills"), ("rules", ".claude/rules")})
+                          ("rules", ".claude/rules")})
         store_after = sorted(p.relative_to(self.repo).as_posix()
                              for p in (self.repo / ".polymorph").rglob("*") if p.is_file())
         self.assertEqual(store_before, store_after)
 
     def test_dry_run_writes_nothing(self):
         r = adopt.adopt(self.repo, dry_run=True)
-        self.assertEqual(len(r.moved), 4)
+        self.assertEqual(len(r.moved), 3)
         self.assertTrue((self.repo / "AGENTS.md").is_file())
         self.assertFalse((self.repo / ".polymorph/basecamp/AGENTS.md").exists())
 
@@ -91,8 +119,7 @@ class AdoptTests(unittest.TestCase):
         self.assertFalse(r.ok())
         self.assertEqual([(k, p) for k, p, _ in r.refused], [("memory", "AGENTS.md")])
         self.assertEqual([(a.kind, a.path) for a in r.moved],
-                         [("memory", "CLAUDE.md"), ("skills", ".agents/skills"),
-                          ("rules", ".claude/rules")])
+                         [("memory", "CLAUDE.md"), ("rules", ".claude/rules")])
         self.assertTrue((self.repo / "AGENTS.md").is_file())  # left as it was
         self.assertEqual((self.repo / "AGENTS.md").read_text(), "changed\n")
 
@@ -101,7 +128,7 @@ class AdoptTests(unittest.TestCase):
         r = adopt.adopt(self.repo)
         self.assertFalse(r.ok())
         self.assertEqual(r.moved, [])
-        self.assertEqual(len(r.refused), 4)
+        self.assertEqual(len(r.refused), 3)
         self.assertTrue(all("git status failed" in reason for _, _, reason in r.refused))
         self.assertTrue((self.repo / "AGENTS.md").is_file())
 
@@ -146,7 +173,7 @@ class AdoptCliTests(unittest.TestCase):
         rc, out, err = self.run_cli("manage", "adopt", "--repo", str(self.repo))
         self.assertEqual(rc, 0, (out, err))
         self.assertIn("moved [memory] AGENTS.md -> .polymorph/basecamp/AGENTS.md", out)
-        self.assertIn("4 moved, 0 already adopted, 1 absent, 0 refused", out)
+        self.assertIn("3 moved, 0 already adopted, 1 absent, 0 refused", out)
 
     def test_cli_adopt_refusal_exits_1(self):
         (self.repo / "AGENTS.md").write_text("changed\n")

@@ -5,7 +5,8 @@ each core agent file; the agent-facing path becomes a relative symlink into
 it, so a link path is never a second copy. Refusals are the feature: a path
 that is already a symlink is left alone and reported, uncommitted changes
 refuse the move (there is no safety net without a clean tree), and hook
-scripts are never touched -- the trust model names them where they are.
+scripts and skills are never touched -- the trust model names the scripts where they
+are, and skills belong to the repo or to a tool that keeps them.
 """
 from __future__ import annotations
 
@@ -20,8 +21,8 @@ from .kinds import adoptable
 
 STORE = ".polymorph/basecamp"
 
-# (kind, at-rest path, store path), from kinds.py. Hook scripts and settings.json
-# have no store path on purpose: they stay where the harness reads them.
+# (kind, at-rest path, store path), from kinds.py. Hook scripts, settings.json and
+# skills have no store path on purpose: they stay where the harness reads them.
 CANDIDATES: tuple[tuple[str, str, str], ...] = tuple(
     (kind, source.path, source.store) for kind, source in adoptable() if source.store is not None)
 
