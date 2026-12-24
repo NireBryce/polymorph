@@ -14,7 +14,7 @@ out; no control flow in mappings. Python 3.11+, stdlib only (`tomllib`, `json`, 
 | conformance | `src/polymorph/conformance.py`, `validate.py`, `src/polymorph/fixtures/**`, `src/polymorph/mappings/**` | `validate_mapping`, `run_fixtures` |
 | inventory | `src/polymorph/inventory.py`, `src/polymorph/coverage/*.toml` | `read_inventory`, `load_coverage`, `gaps` |
 | adopt | `src/polymorph/adopt.py`, `links.py` | `adopt`, `plan`, `apply` |
-| report | `.polymorph/basecamp/skills/report-harness/SKILL.md`, `.github/ISSUE_TEMPLATE/harness-report.yml` | none |
+| report | `.agents/skills/report-harness/SKILL.md`, `.github/ISSUE_TEMPLATE/harness-report.yml` | none |
 
 ## Canonical config (`canon.py`)
 
@@ -194,13 +194,15 @@ memory file; a real second copy stays `unlinked-copy`, and a symlink to anything
 a gap. Owner: `inventory.py`.
 
 `adopt` converts a repo at rest into store-and-symlink form: it moves `AGENTS.md`,
-`CLAUDE.md`, `.agents/skills/`, `.claude/rules/`, and `.agents/rules/` into the basecamp
+`CLAUDE.md`, `.claude/rules/`, and `.agents/rules/` into the basecamp
 store and replaces each original path with a relative symlink into it. It refuses a path
 that is already a symlink (reporting where it points), a path with uncommitted changes or ignored by git
 (`git status --porcelain --ignored`; a directory that is not a git worktree refuses everything), and
 a store copy that already exists beside the file at rest. A second run is a no-op.
-Hook scripts and `.agents/settings.json` are never moved: they stay where the harness
-reads them. adopt never edits a file through a symlink -- the store copy is the only one
+Hook scripts, `.agents/settings.json`, and `.agents/skills/` are never moved: they stay
+where the harness reads them. Which skills a repo has is up to the repo, or to a tool that
+keeps them, such as [helen](https://github.com/NireBryce/helen), which links each skill
+from `.agents/skills/` into its own directory. adopt never edits a file through a symlink -- the store copy is the only one
 written -- and writes nothing outside the repository. Owner: `adopt.py`.
 
 Links (`links.py`, issue #39). `equip` (for its harness) and `adopt` (for every harness with a

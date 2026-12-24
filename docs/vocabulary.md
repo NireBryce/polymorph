@@ -16,8 +16,9 @@ stays coherent. Until a slice lands, everything here describes a proposal.
   this repo"): the written files, the pointed-at files, the env contract, and
   the gap report. Untested on harnesses with built-in memory, and likely to
   stay so; see [Limits](limits.md#built-in-memory).
-- **basecamp** — the repo's store for its core agent files: skills, `AGENTS.md`/`CLAUDE.md`,
-  rules, and the like. Canonical copies live in the basecamp, and the paths agents expect
+- **basecamp** — the repo's store for its core agent files: `AGENTS.md`/`CLAUDE.md`,
+  rules, and polymorph's own config, such as mappings and decisions. Skills are not in it
+  (since 2026-12-24): they stay in `.agents/skills/`, kept by the repo or a tool such as helen. Canonical copies live in the basecamp, and the paths agents expect
   are symlinks into it. The directory is `.polymorph/basecamp/` for now — outside `.agents/`,
   so harnesses and inventory tools do not read a manager's storage as repo-provided agent
   config. The directory is named for the concept, not the tool: polymorph is one basecamp
@@ -25,7 +26,7 @@ stays coherent. Until a slice lands, everything here describes a proposal.
   equipped from it.
 - **store** — the sense in which the basecamp is a store, the nix-store sense: the one
   managed place where a file's real copy lives; every reference to it lives elsewhere.
-  The references are the agent-facing paths — `AGENTS.md` at the root, `.agents/skills/`,
+  The references are the agent-facing paths — `AGENTS.md` at the root, `.agents/rules/`,
   and the like — each a symlink pointing into `.polymorph/basecamp/`, so a link path is
   never a second copy, an edit made at a link lands on the store's copy, and every
   harness reading any link sees the same bytes.

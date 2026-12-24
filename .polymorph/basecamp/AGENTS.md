@@ -4,10 +4,10 @@
 > memory of the last one. `README.md` is the human entry point.
 >
 > This file is canonical; `CLAUDE.md` is a symlink to it. Both resolve into
-> the basecamp store: this file lives at `.polymorph/basecamp/AGENTS.md`, and
-> skills are plain markdown at `.polymorph/basecamp/skills/<name>/SKILL.md`
-> (`.agents/skills` is a symlink into the store, which Claude Code reads
-> through the `.claude/skills` symlink); any agent can read them as files.
+> the basecamp store: this file lives at `.polymorph/basecamp/AGENTS.md`.
+> Skills are plain markdown at `.agents/skills/<name>/SKILL.md`, which Claude
+> Code reads through the `.claude/skills` symlink; any agent can read them as
+> files.
 
 ## What this is
 

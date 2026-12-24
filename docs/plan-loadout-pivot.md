@@ -32,7 +32,7 @@ Consequences:
 - The canonical config gains per-kind sections; the "unmapped, not dropped" behavior extends per kind — a skill no target harness reads is **reported**, which is the README's founding ethos applied at repo scale.
 - The per-harness **gap report becomes first-class**: what harness X honours, and what X will silently ignore even after onboarding.
 - Only transliterate kinds get mapping files. Discover-and-report kinds instead need a small declarative **coverage table** per harness (what it honours), which is data, not code — the same character as the mappings.
-- The basecamp store (`.polymorph/basecamp/`) holds canonical files — core skills, `AGENTS.md`/`CLAUDE.md` — and symlinks them to where agents expect them; discovery reports the agent-facing path and follows the link to the canonical file.
+- The basecamp store (`.polymorph/basecamp/`) holds canonical files — `AGENTS.md`/`CLAUDE.md` and rules; core skills too, until 2026-12-24 — and symlinks them to where agents expect them; discovery reports the agent-facing path and follows the link to the canonical file.
 
 Phase 1 verification: a fixture repo containing every kind, plus a coverage table that ignores one of them, and a test asserting the gap report names exactly that one.
 
