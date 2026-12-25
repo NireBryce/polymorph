@@ -11,5 +11,5 @@
   session keeps the wiring it started with, so another session's write lands on disk
   unseen: diff the file before you trust a run's setup.
 - `git add` a new file before `just check` or `just docs`, or neither sees it.
-- `just ship-land PR` deletes the branch and its worktree after the merge. For an
+- `just ship-land PR --head <commit>` deletes the branch and its worktree after the merge. For an
   abandoned branch, run `git worktree remove <path>`, then `git worktree prune`.
