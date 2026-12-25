@@ -80,6 +80,10 @@ install-hooks:
 ci-wait *args:
     python3 scripts/ci_wait.py "$@"
 
-# Merge a green PR pinned to its head, close the issues its body says it Closes, fast-forward its base branch, delete the branch and its worktree
+# Wait for CI, check that a PR can land on experimental, and print the ship-land command; changes nothing (script from helen)
+ship-ready pr *args:
+    python3 .helen/skills/remote/ship/scripts/ship.py ready "$@"
+
+# On a yes only: merge the head that ship-ready showed, close the issues its body says it Closes, fast-forward its base branch, delete the branch and its worktree
 ship-land pr *args:
-    python3 scripts/ship_land.py "$@"
+    python3 .helen/skills/remote/ship/scripts/ship.py land "$@"

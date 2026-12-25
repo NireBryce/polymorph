@@ -4,7 +4,7 @@
 - Step 2: use the trailer that `AGENTS.md` gives.
 - Step 3: use the sections of `.github/PULL_REQUEST_TEMPLATE.md`, with the disclosure line
   first and last, as skill `ship` says. Add **Risk and impact**, scored as skill `ship`
-  step 1 describes. **Verified** names the rung reached (unit tests, ran the CLI, ran in a
+  step 4 describes. **Verified** names the rung reached (unit tests, ran the CLI, ran in a
   live harness).
 - Before step 4, check the note for faces: `python3 scripts/no_faces.py message
   <note-file>`.

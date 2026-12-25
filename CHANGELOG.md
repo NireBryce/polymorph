@@ -8,6 +8,12 @@ changed and, from the first release that has users, how it breaks them.
 Changes since 0.0.1.dev0, including fixes from a review of it. Several break existing
 use; each entry that does says what breaks.
 
+- **`ship-land` runs helen's script (breaking, for work on this repo):** `just
+  ship-ready` is new, checks a PR, and prints the `ship-land` command. `ship-land` now
+  needs `--head SHA`, stops for comments that were not read, and takes its base from
+  `.helen/config.toml`. Breaks: `--allow-base` is gone; pass `--base BRANCH` for a stacked
+  PR. `scripts/ship_land.py` is removed.
+
 - **`manage adopt` leaves `.agents/skills/` in place (breaking):** it moves only memory
   files and rules into the store. Which skills a repo has now belongs to the repo or to a
   tool that keeps them, such as helen, whose links a move would break. Breaks: a script
