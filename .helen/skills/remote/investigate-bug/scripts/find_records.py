@@ -32,8 +32,8 @@ import sys
 import unicodedata
 
 LINE_LENGTH = 200
-# ship's ship.py has a copy of `visible` and of what it uses.
-# helen's tests/test_copies.py fails when the two differ.
+# Other skills' scripts have a copy of `visible` and of what it uses. helen's
+# tests/test_copies.py fails when they differ.
 TERMINAL_CODE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]"
                            r"|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)"
                            r"|\x1b[@-Z\\-_]")

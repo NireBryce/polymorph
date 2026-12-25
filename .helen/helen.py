@@ -3,13 +3,14 @@
 copies.
 
   helen.py list
+  helen.py add <skill> [--repo DIR] [--update] [--from DIR]
   helen.py sync  [--repo DIR] [--update] [--from DIR] [--force]
   helen.py check [--repo DIR]
 
 `list` prints each skill of the helen checkout this file is in: its name,
 the path of its SKILL.md, and its description.
 
-`sync` and `check` act on a repository's config folder, `.helen/` or
+`add`, `sync` and `check` act on a repository's config folder, `.helen/` or
 `.agents/.helen/` at its top (having both is an error):
 
   config.toml             written by hand; see below
@@ -33,6 +34,14 @@ the `.claude/skills` link to that directory when the path is free. --from
 copies from a local helen checkout instead, uncommitted edits included;
 `check` fails on a copy of uncommitted edits, so one cannot land unnoticed.
 sync refuses to overwrite a remote copy that was edited, unless --force.
+
+`add` puts one more skill in the `skills` list of config.toml, removes the
+repository's own skill of that name, and syncs. That skill is
+`.agents/skills/<name>`, or `skills/local/<name>` in the config folder. It
+removes only what git can give back: it refuses when a file there is changed,
+untracked or ignored. When it refuses, it has changed nothing. Without --update
+it takes the skill from the commit in lock.json, so that no other skill
+changes. Scripts and tests that the old skill kept elsewhere stay.
 
 `check` changes nothing and uses no network. It fails when a file differs
 from the lock, a listed skill is missing, a link is missing or wrong, or an
@@ -227,8 +236,9 @@ def local_source(path):
     return checkout, None if dirty else git("rev-parse", "HEAD", cwd=checkout)
 
 
-def check_links_free(target):
-    """Refuse before writing anything when a link's path is taken."""
+def check_links_free(target, replaced):
+    """Refuse before writing anything when a link's path is taken, unless it is
+    one of the paths that are about to be removed."""
     directory = target.top / ".agents" / "skills"
     if not Path(os.path.realpath(directory)).is_relative_to(
             os.path.realpath(target.top)):
@@ -236,6 +246,7 @@ def check_links_free(target):
     ours = Path(os.path.realpath(target.folder / "skills"))
     taken = [str(link) for link in target.links()
              if (link.is_symlink() or link.exists())
+             and Path(os.path.realpath(link.parent)) / link.name not in replaced
              and not Path(os.path.realpath(link)).is_relative_to(ours)]
     if taken:
         sys.exit("already there and not made by sync:\n  " + "\n  ".join(taken)
@@ -272,15 +283,23 @@ def write_links(target):
 
 
 def cmd_sync(args):
-    target = Target(args.repo)
-    if target.name_clashes():
-        sys.exit("both shared and local: " + ", ".join(target.name_clashes()))
+    return sync(Target(args.repo), args)
+
+
+def sync(target, args, replaced=(), prepare=lambda: None):
+    """Copy the skills in. `prepare` runs when nothing can be refused any more,
+    and removes the paths in `replaced`."""
+    local = Path(os.path.realpath(target.local))
+    clashes = [name for name in target.name_clashes()
+               if local / name not in replaced]
+    if clashes:
+        sys.exit("both shared and local: " + ", ".join(clashes))
     edits = target.edited()
     if edits and not args.force:
         sys.exit("refusing to overwrite:\n  " + "\n  ".join(edits)
                  + "\nMake the change in helen or in an extension, then "
                  "run sync with --force")
-    check_links_free(target)
+    check_links_free(target, replaced)
     with tempfile.TemporaryDirectory() as scratch:
         if args.source_dir:
             checkout, commit = local_source(args.source_dir)
@@ -289,11 +308,16 @@ def cmd_sync(args):
         available = shared_skills(checkout)
         missing = [name for name in target.skills if name not in available]
         if missing:
-            sys.exit("helen has no skill named " + ", ".join(missing))
+            sys.exit("helen has no skill named " + ", ".join(missing)
+                     + (f" at {commit[:12]}, the commit in lock.json. --update "
+                        "takes the newest commit, for every skill"
+                        if not args.source_dir and not args.update
+                        and target.lock.get("commit") else ""))
         for name in target.skills:
             for path in available[name].rglob("*"):
                 if path.is_symlink():
                     sys.exit(f"helen's {name} holds a symlink: {path.name}")
+        prepare()
         if target.remote.exists():
             shutil.rmtree(target.remote)
         for name in target.skills:
@@ -306,6 +330,116 @@ def cmd_sync(args):
     write_links(target)
     print(f"synced {len(target.skills)} skill(s) from "
           + (f"helen {commit[:12]}" if commit else "uncommitted edits"))
+    return 0
+
+
+# ---- add ---------------------------------------------------------------
+
+SKILLS_LIST = re.compile(r"^skills[ \t]*=[ \t]*\[([^\]]*)\]", re.M)
+LIST_ITEM = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'")
+
+
+def with_skill(text, name):
+    """The text of a config.toml with one more skill in its list, and every
+    other character as it was. None when that cannot be done safely."""
+    listed = SKILLS_LIST.search(text)
+    if not listed:
+        return None
+    items = list(LIST_ITEM.finditer(text, listed.start(1), listed.end(1)))
+    names = [item[0][1:-1] for item in items]
+    if not items:
+        position, added = listed.start(1), f'"{name}"'
+    else:
+        later = [item for item in items if item[0][1:-1] > name]
+        in_front = bool(later) and names == sorted(names)
+        beside = later[0] if in_front else items[-1]
+        # An item that starts its line gets the new one on a line of its own.
+        lead = text[text.rfind("\n", 0, beside.start()) + 1:beside.start()]
+        gap = " " if lead.strip() else "\n" + lead
+        position = beside.start() if in_front else beside.end()
+        added = f'"{name}",{gap}' if in_front else f',{gap}"{name}"'
+        names.insert(names.index(beside[0][1:-1]) if in_front else len(names),
+                     name)
+    edited = text[:position] + added + text[position:]
+    # The patterns above do not know all of TOML, so compare what it means.
+    try:
+        wanted = {**tomllib.loads(text), "skills": names or [name]}
+        return edited if tomllib.loads(edited) == wanted else None
+    except ValueError:
+        return None
+
+
+def old_skills(target, name):
+    """The repository's own skills of this name: real paths, links not
+    followed. A link that sync made is not one."""
+    links = Path(os.path.realpath(target.top / ".agents" / "skills"))
+    ours = Path(os.path.realpath(target.folder / "skills"))
+    link, found = links / name, []
+    if (link.is_symlink() or link.exists()) and not Path(
+            os.path.realpath(link)).is_relative_to(ours):
+        found.append(link)
+    local = ours / "local" / name
+    if local.is_symlink() or local.exists():
+        found.append(local)
+    return found
+
+
+def not_in_git(path):
+    """The files at a path that the last commit cannot give back."""
+    rows = subprocess.run(
+        ["git", "status", "--porcelain", "-z", "--no-renames", "--ignored",
+         "--untracked-files=all", "--", path.name], cwd=path.parent,
+        capture_output=True, text=True)
+    if rows.returncode:
+        sys.exit(f"cannot ask git about {path}: {rows.stderr.strip()}")
+    return [row[3:] for row in rows.stdout.split("\0")
+            if row and CACHE not in Path(row[3:]).parts]
+
+
+def cmd_add(args):
+    target, name = Target(args.repo), args.skill
+    config = target.folder / "config.toml"
+    if not SKILL_NAME.fullmatch(name):
+        sys.exit(f"{name!r} is not the name of a skill")
+    if name in target.skills:
+        sys.exit(f"{config} lists one already: {name}. Run sync")
+    edited = with_skill(config.read_text(), name)
+    if edited is None:
+        sys.exit(f"cannot edit `skills` in {config}; add {name} by hand, then "
+                 "run sync")
+    top = Path(os.path.realpath(target.top))
+    replaced = old_skills(target, name)
+    for path in replaced:
+        if not path.is_relative_to(top):
+            sys.exit(f"{path} is outside the repository")
+        at_risk = not_in_git(path)
+        if at_risk:
+            sys.exit(f"refusing to remove {path.relative_to(top)}: the last "
+                     "commit does not hold\n  " + "\n  ".join(at_risk))
+
+    def prepare():
+        config.write_text(edited)
+        print(f"added {name} to {config.relative_to(target.top)}")
+        for path in replaced:
+            shown = path.relative_to(top)
+            if path.is_symlink():
+                kept = os.path.relpath(os.path.realpath(path), top)
+                path.unlink()
+                print(f"removed {shown}, a link; {kept} is still there")
+                continue
+            shutil.rmtree(path)
+            print(f"removed {shown}; to read it, run git show "
+                  f"HEAD:{shown}/SKILL.md")
+
+    target.skills.append(name)
+    sync(target, args, replaced, prepare)
+    extension = target.folder / "skills" / "extensions" / f"{name}.md"
+    if replaced and not extension.is_file():
+        print("left to do: compare the old skill with the shared one, and put "
+              "what is\ntrue only in this repository in "
+              f"{extension.relative_to(target.top)}")
+    if replaced:
+        print(f"left to do: find what names the old files: git grep -n -e {name}")
     return 0
 
 
@@ -347,15 +481,21 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     listing = commands.add_parser("list", help="list this checkout's skills")
     listing.set_defaults(run=cmd_list)
-    sync = commands.add_parser("sync", help="copy the configured skills in")
-    sync.add_argument("--repo", default=".", help="the repository to write to")
-    sync.add_argument("--update", action="store_true",
-                      help="move to the commit `ref` names now")
-    sync.add_argument("--from", dest="source_dir", metavar="DIR",
-                      help="copy from this local helen checkout")
-    sync.add_argument("--force", action="store_true",
-                      help="overwrite edited copies")
-    sync.set_defaults(run=cmd_sync)
+    adding = commands.add_parser(
+        "add", help="list one more skill, remove the old copy, and sync")
+    adding.add_argument("skill", help="the name of one of helen's skills")
+    adding.set_defaults(run=cmd_add, force=False)
+    syncing = commands.add_parser("sync", help="copy the configured skills in")
+    syncing.add_argument("--force", action="store_true",
+                         help="overwrite edited copies")
+    syncing.set_defaults(run=cmd_sync)
+    for command in (adding, syncing):
+        command.add_argument("--repo", default=".",
+                             help="the repository to write to")
+        command.add_argument("--update", action="store_true",
+                             help="move to the commit `ref` names now")
+        command.add_argument("--from", dest="source_dir", metavar="DIR",
+                             help="copy from this local helen checkout")
     check = commands.add_parser("check", help="check the copies and links")
     check.add_argument("--repo", default=".", help="the repository to check")
     check.set_defaults(run=cmd_check)

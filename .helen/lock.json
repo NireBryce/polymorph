@@ -1,16 +1,18 @@
 {
-  "commit": "f6602e1f8f68d4fa03180dea74a96d27f3e5674bb8017e6ac06957b73afa9142",
+  "commit": "53d1d8c4714a6e23bf9f0602225758641970da5ae0db8649c5bf2292376596b6",
   "files": {
-    "helen.py": "d7e4ce2170c2d91e92cccfb731d80c9639d4d8e03979210af9800d1648b8973d",
+    "helen.py": "db650968303a00a67b7f2ca5f5924c8bd5f4aba85afb5b85662eb6b3209149f8",
     "skills/remote/boyscouting/SKILL.md": "d29750ca27817fb67c348ad7f0e883136d3800199d2b96833f8ac9d72e865ded",
-    "skills/remote/handoff/SKILL.md": "07a1debd35ee86a60686cf8456d3b4012e645a4c3b70d8b6147bf9ce4a44691d",
-    "skills/remote/handoff/scripts/check_handoff.py": "9885eb009f21f0ddb0744cbc8e36251c912c53718c13997ffebc5c66d3b2bb99",
+    "skills/remote/handoff/SKILL.md": "6cb589ab5333a41cb4cae81c25ef2aea7d0539232cd9141ad9756656ae034ea7",
+    "skills/remote/handoff/scripts/check_handoff.py": "0211d3822c70bdf7f1fc1b660a5181e64b5a40a42315478f1034d5be35742422",
+    "skills/remote/handoff/scripts/read_handoff.py": "684afbf54f0eb2ad56ebe546d4bef1243a80f2d8530ef2fb358f5d17a63f0b5a",
     "skills/remote/investigate-bug/SKILL.md": "3e3354b30cd27d38de74767822d25b191e52da7727a810c9cf4983ba026d49d2",
-    "skills/remote/investigate-bug/scripts/find_records.py": "e7001eba54463a68b861ad5d8e5b93429fe56e118b2549dc99c9d7c9b257a92b",
-    "skills/remote/propose-issue/SKILL.md": "af48273e5916022d23b8b4b70e8d50eca51439566e29a1c4c2a22f443605318f",
-    "skills/remote/propose-issue/scripts/check_draft.py": "0efa869af3c692c65046fb626e50edd31d4eb9821d4ade5ff399b4d7805c4d25",
-    "skills/remote/ship/SKILL.md": "8ff0fcb1eac2fa508e21f3ef25a7c77c4e4071d9e32b9a7fd2b7833166e1764d",
-    "skills/remote/ship/scripts/ship.py": "5c28d23f566c176810666bd046f2c59e3cc73b0d4104af92f129e6c95570a0a7",
+    "skills/remote/investigate-bug/scripts/find_records.py": "0bbaa5bdd3b9a4922bc7c0cb42c857321cbb2642b2ecfefd1637cb7ab47388c0",
+    "skills/remote/propose-issue/SKILL.md": "c1e432326c48156cb931950bc94fda40ca7d52aef4397b55b8dfb43bdcf2d660",
+    "skills/remote/propose-issue/scripts/check_draft.py": "f26f7953d36f68c09acb3336c9f8fc3338e9959305c1960c547333a62929a2df",
+    "skills/remote/propose-issue/scripts/find_issues.py": "8ee33e19d2c38ebb4ddb2df3fcfd0ded5d02fc1ef03cc7366d3de4918f2ba5b8",
+    "skills/remote/ship/SKILL.md": "e5da9fc6addcb95a727005f05e1523b638b27c0a0c80583a806d80a6d1eab869",
+    "skills/remote/ship/scripts/ship.py": "8d6fb7ab0874150ce5a65af9ca24191b320b8f4a688f0fcb6a80ab16cdc3e218",
     "skills/remote/use-a-worktree/SKILL.md": "8eb470e87bcde6ab6e159b539675089b7f59e7df374fc2f1fe969c333778f548",
     "skills/remote/use-a-worktree/scripts/worktree.py": "9f09a435cf2f7cf611c806c8613fb07ca3f7c04b44e61e7322e1079915dadd2a"
   }

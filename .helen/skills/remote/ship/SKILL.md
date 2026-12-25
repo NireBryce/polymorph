@@ -68,9 +68,14 @@ how commits and pull requests are written.
 4. **Push, and open the pull request** with the body in a file:
 
    ```sh
-   git push -u origin <branch>
-   gh pr create --base <base> --title "<title>" --body-file <file>
+   python3 <skill>/scripts/ship.py open <file> --title "<title>" --repo <repo>
    ```
+
+   It pushes the branch that is checked out, never by force, and opens the pull
+   request to `<base>`. It works where `gh pr create` is refused. Leave `--title`
+   out to use the first line of the only commit. When the branch has an open pull
+   request already, push instead: it refuses, and prints that one's URL and the
+   command that replaces its description.
 
    Follow the repository's template. Without one, say what changed, why, what you
    verified and how far, and what you left alone. List each choice that the user
@@ -124,6 +129,7 @@ how commits and pull requests are written.
 
 ## What the script never does
 
+- It never forces a push, and never pushes a protected branch or `<base>`.
 - It never deletes a branch from another repository, a protected branch, or a
   branch that has commits which did not land.
 - It never deletes a branch on `origin` that moved after the merge, or that an

@@ -8,5 +8,5 @@
   live harness).
 - Before step 4, check the note for faces: `python3 scripts/no_faces.py message
   <note-file>`.
-- Step 6: the line for the next session is `Continue PR #<n>: read it with gh pr view <n>
-  --comments and gh pr diff <n>, then do its Next step.`
+- Step 6: the line for the next session is `Continue PR #<n>: read it by skill handoff,
+  "Picking up a handoff", then do its Next step.`

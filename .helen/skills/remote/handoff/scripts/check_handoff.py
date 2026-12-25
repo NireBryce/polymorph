@@ -68,7 +68,7 @@ def output(*args, repo):
 
 
 def read_settings(top):
-    """DEFAULTS, changed by the repository's config."""
+    """DEFAULTS, changed by the repository's config. `base` can be empty."""
     found = [top / name for name in CONFIG_PATHS if (top / name).is_file()]
     if len(found) > 1:
         sys.exit(f"refusing: both {found[0]} and {found[1]} exist; keep one")
@@ -96,15 +96,17 @@ def read_settings(top):
         settings["repo"] = match[1]
     if not re.fullmatch(SLUG, settings["repo"]):
         sys.exit(f"refusing: repo {settings['repo']!r} is not owner/name")
-    if not settings["base"]:
-        head = git("symbolic-ref", "--short", "refs/remotes/origin/HEAD",
-                   repo=top).stdout.strip()
-        if not head:
-            sys.exit("refusing: cannot tell the default branch of origin; set "
-                     "`base` in [handoff], or run `git remote set-head origin "
-                     "--auto`")
-        settings["base"] = head.removeprefix("origin/")
     return settings
+
+
+def default_branch(top):
+    head = git("symbolic-ref", "--short", "refs/remotes/origin/HEAD",
+               repo=top).stdout.strip()
+    if not head:
+        sys.exit("refusing: cannot tell the default branch of origin; set "
+                 "`base` in [handoff], or run `git remote set-head origin "
+                 "--auto`")
+    return head.removeprefix("origin/")
 
 
 def left_out(path, leave):
@@ -209,6 +211,7 @@ def main(argv=None):
         sys.exit(f"refusing: {args.repo} is not in a git working tree")
     top = Path(result.stdout.rstrip("\n"))
     settings = read_settings(top)
+    settings["base"] = settings["base"] or default_branch(top)
     try:
         note = Path(args.note_file).read_text()
     except (OSError, UnicodeDecodeError) as error:
@@ -237,10 +240,12 @@ def main(argv=None):
     print("ok. Nothing is left behind. Hand it over with:\n  "
           + shlex.join(["git", "-C", str(top), "push", "-u", "origin", branch])
           + "\n  "
-          + shlex.join(["gh", "pr", "create", "-R", settings["repo"], "--base",
-                        settings["base"], "--head", branch, "--title",
-                        args.title, "--body-file",
-                        str(Path(args.note_file).resolve())]))
+          + shlex.join(["gh", "api", f"repos/{settings['repo']}/pulls",
+                        "-f", f"title={args.title}",
+                        "-f", f"base={settings['base']}",
+                        "-f", f"head={branch}",
+                        "-F", f"body=@{Path(args.note_file).resolve()}",
+                        "--jq", ".html_url"]))
     return 0
 
 
