@@ -1,5 +1,5 @@
 {
-  "commit": "97a5de38c88b29df4d6a4df4859eea2c99deefededb56c24b97a3ba5c4483fee",
+  "commit": "4b214f49157760682199bb544c738888cc561c377a683d8d87a48f1be2774770",
   "files": {
     "helen.py": "d7e4ce2170c2d91e92cccfb731d80c9639d4d8e03979210af9800d1648b8973d",
     "skills/remote/boyscouting/SKILL.md": "d29750ca27817fb67c348ad7f0e883136d3800199d2b96833f8ac9d72e865ded",
@@ -10,7 +10,7 @@
     "skills/remote/propose-issue/SKILL.md": "af48273e5916022d23b8b4b70e8d50eca51439566e29a1c4c2a22f443605318f",
     "skills/remote/propose-issue/scripts/check_draft.py": "0efa869af3c692c65046fb626e50edd31d4eb9821d4ade5ff399b4d7805c4d25",
     "skills/remote/ship/SKILL.md": "8ff0fcb1eac2fa508e21f3ef25a7c77c4e4071d9e32b9a7fd2b7833166e1764d",
-    "skills/remote/ship/scripts/ship.py": "46d7294e3a32e7d69667f15d0618e6e9b8e08807bf4b7b4e8339c73a0f35b88f",
+    "skills/remote/ship/scripts/ship.py": "21ff4773b66be914bfcdd057bd145c6d997a04f75fe4f5878e58da2de86c5101",
     "skills/remote/use-a-worktree/SKILL.md": "8eb470e87bcde6ab6e159b539675089b7f59e7df374fc2f1fe969c333778f548",
     "skills/remote/use-a-worktree/scripts/worktree.py": "9f09a435cf2f7cf611c806c8613fb07ca3f7c04b44e61e7322e1079915dadd2a"
   }

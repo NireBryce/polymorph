@@ -73,6 +73,7 @@ import subprocess
 import sys
 import time
 import tomllib
+import unicodedata
 from pathlib import Path
 
 CONFIG_PATHS = (".helen/config.toml", ".agents/.helen/config.toml")
@@ -103,8 +104,17 @@ CLOSES = re.compile(r"(?<![\w/-])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?"
 # GitHub acts on no keyword in a comment or in code.
 UNREAD = re.compile(r"<!--.*?-->|^ {0,3}(```+|~~~+).*?(?:^ {0,3}\1|\Z)"
                     r"|(?<!`)(`+)(?!`).+?(?<!`)\2(?!`)", re.S | re.M)
-HIDDEN = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e"
-                    r"\u2060-\u206f\ufeff\U000e0000-\U000e007f]")
+TERMINAL_CODE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]"
+                           r"|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)"
+                           r"|\x1b[@-Z\\-_]")
+# Unicode's categories of characters that show nothing: controls, formatting,
+# private, unassigned, surrogates, and the line and paragraph separators.
+HIDDEN_CATEGORIES = {"Cc", "Cf", "Cn", "Co", "Cs", "Zl", "Zp"}
+# Characters of other categories that show nothing either: variation selectors,
+# and the Hangul and braille blanks.
+BLANKS = {*range(0xFE00, 0xFE10), *range(0xE0100, 0xE01F0),
+          *range(0x180B, 0x1810), 0x115F, 0x1160, 0x2800, 0x3164, 0xFFA0}
+MARKS_IN_A_ROW = 2
 
 
 class ApiError(Exception):
@@ -363,10 +373,27 @@ def feedback_key(items):
     return hashlib.sha256("|".join(parts).encode()).hexdigest()[:10]
 
 
+def visible(text):
+    """The text as a person sees it, so that the agent reads the same. Look-alike
+    letters become the plain ones, and terminal codes, characters that show
+    nothing, and long runs of combining marks are dropped."""
+    text = unicodedata.normalize("NFKC", text)
+    text = TERMINAL_CODE.sub("", text.replace("\r\n", "\n").replace("\r", "\n"))
+    kept, marks = [], 0
+    for character in text:
+        category = unicodedata.category(character)
+        if character not in "\n\t" and (category in HIDDEN_CATEGORIES
+                                        or ord(character) in BLANKS):
+            continue
+        marks = marks + 1 if category in ("Mn", "Me") else 0
+        if marks <= MARKS_IN_A_ROW:
+            kept.append(character)
+    return "".join(kept)
+
+
 def quoted(text):
-    """Text by somebody else: hidden characters gone, every line marked."""
-    clean = HIDDEN.sub("", text.replace("\r\n", "\n"))
-    return "\n".join("    | " + line for line in clean.splitlines())
+    """Text by somebody else, with every line marked."""
+    return "\n".join("    | " + line for line in visible(text).split("\n"))
 
 
 def show_feedback(items, owner):
