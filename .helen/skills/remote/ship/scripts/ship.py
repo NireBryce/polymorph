@@ -1,16 +1,27 @@
 #!/usr/bin/env python3
-"""Check that a pull request can land, and land it after the user says yes.
+"""Open a pull request, check that it can land, and land it after the user says
+yes.
 
+  ship.py open <body-file> [--title TITLE] [--repo DIR] [--base BRANCH]
   ship.py ready <pr> [--repo DIR] [--base BRANCH] [--feedback KEY]
                      [--timeout SECONDS] [--interval SECONDS]
   ship.py land <pr> --head <commit> [--repo DIR] [--base BRANCH]
                      [--feedback KEY]
 
+`open` pushes the branch that is checked out, sets its upstream, and opens a pull
+request to the base branch with the text of the file as its description. The
+title is the first line of the commit, and --title is needed when there are
+several. It never forces a push. It refuses, and pushes nothing, when:
+  - no branch is checked out, or the branch is a protected one or the base;
+  - the branch has no commit that the base lacks;
+  - the branch has an open pull request already;
+  - the description is empty or too long, or the title is not one line.
+
 `ready` changes nothing. It waits for the checks, then prints what the pull
 request holds and the `land` command for exactly that commit. `land` merges and
 cleans up, so run it only after the user has said yes to what `ready` printed.
 
-Both refuse a pull request when:
+`ready` and `land` refuse a pull request when:
   - it is not open, is a draft, or does not go to the base branch;
   - its branch is in another repository, or is a protected branch or the base.
     Landing deletes the branch by name;
@@ -60,7 +71,7 @@ It uses `gh api` only, because some environments refuse the other `gh`
 commands. --repo is any directory in a checkout of the repository (default: the
 current directory).
 
-Exit status: 0 when ready, or landed; 1 when not ready, refused, or landed with
+Exit status: 0 when opened, ready or landed; 1 when not ready, refused, or landed with
 a step that failed; 2 on usage. Python 3.11+, standard library only.
 """
 import argparse
@@ -88,6 +99,7 @@ SETTLE_SECONDS = 60
 READS = 3
 FEEDBACK_NONE = "none"
 SHOWN = 600
+LONGEST_BODY = 65536         # characters; GitHub refuses more
 PAUSE = float(os.environ.get("SHIP_PAUSE", 1))      # the tests set 0
 STATE_HINTS = {
     "behind": "the base branch moved; update the branch",
@@ -104,8 +116,8 @@ CLOSES = re.compile(r"(?<![\w/-])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?"
 # GitHub acts on no keyword in a comment or in code.
 UNREAD = re.compile(r"<!--.*?-->|^ {0,3}(```+|~~~+).*?(?:^ {0,3}\1|\Z)"
                     r"|(?<!`)(`+)(?!`).+?(?<!`)\2(?!`)", re.S | re.M)
-# investigate-bug's find_records.py has a copy of `visible` and of what it uses.
-# helen's tests/test_copies.py fails when the two differ.
+# Other skills' scripts have a copy of `visible` and of what it uses. helen's
+# tests/test_copies.py fails when they differ.
 TERMINAL_CODE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]"
                            r"|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)"
                            r"|\x1b[@-Z\\-_]")
@@ -239,6 +251,98 @@ def read_settings(top):
     if settings["method"] not in METHODS:
         sys.exit("refusing: method in [ship] is one of " + ", ".join(METHODS))
     return settings
+
+
+# ---- open ------------------------------------------------------------------
+
+def open_already(repository, branch):
+    """The open pull request from a branch of this repository, or None."""
+    owner = repository.slug.split("/")[0]
+    for item in repository.pages("pulls", state="open",
+                                 head=f"{owner}:{branch}"):
+        head = item["head"]
+        # A fork by the same owner can have a branch of the same name.
+        if head["ref"] == branch and (head.get("repo") or {}).get("id") \
+                == item["base"]["repo"]["id"]:
+            return item
+    return None
+
+
+def refuse(why):
+    say(f"refusing: {why}. Nothing was pushed")
+    return 1
+
+
+def open_pull(repository, args):
+    git, base = repository.git, repository.base
+    branch = git("branch", "--show-current").stdout.strip()
+    if not branch:
+        return refuse("no branch is checked out")
+    if branch in repository.protected:
+        return refuse(f"{branch} is a branch that work lands on; make another "
+                      "one for this work")
+    try:
+        body = args.body_file.read_text(encoding="utf-8")
+    except ValueError:
+        return refuse(f"{args.body_file} is not UTF-8 text")
+    if not body.strip():
+        return refuse(f"{args.body_file} is empty")
+    if len(body) > LONGEST_BODY:
+        return refuse(f"the description has {len(body)} characters, and GitHub "
+                      f"takes {LONGEST_BODY}")
+    tip = repository.remote_head(base)
+    if tip == "":
+        return refuse(f"origin has no branch {base}")
+    # Named in full, because a clone of one branch does not fetch the others.
+    result = git("fetch", "-q", "origin",
+                 f"+refs/heads/{base}:refs/remotes/origin/{base}")
+    if result.returncode:
+        return refuse(f"cannot fetch {base}: {reason(result)}")
+    subjects = git("log", "--format=%s",
+                   f"refs/remotes/origin/{base}..HEAD").stdout.splitlines()
+    if not subjects:
+        return refuse(f"{branch} has no commit that {base} lacks")
+    if args.title is None and len(subjects) > 1:
+        return refuse(f"{branch} has {len(subjects)} commits, so pass --title")
+    title = subjects[0] if args.title is None else args.title.strip()
+    if len(title.splitlines()) != 1:
+        return refuse("the title has to be one line")
+    there = open_already(repository, branch)
+    if there:
+        edit = ["gh", "api", "-X", "PATCH",
+                f"repos/{repository.slug}/pulls/{there['number']}",
+                "-F", f"body=@{args.body_file}"]
+        refuse(f"{there['html_url']} is open already, from this branch")
+        say("Push to add commits to it. To replace its description:\n  "
+            + shlex.join(edit))
+        return 1
+    changed = git("status", "--porcelain").stdout.splitlines()
+    if changed:
+        say(f"note: {len(changed)} file(s) with changes that are not committed "
+            "are not in it")
+    result = git("push", "-q", "-u", "origin",
+                 f"refs/heads/{branch}:refs/heads/{branch}")
+    if result.returncode:
+        say("the push failed, so no pull request was opened:\n"
+            + (result.stdout + result.stderr).strip())
+        return 1
+    try:
+        pull = repository.api("pulls", "POST", title=title, body=body,
+                              base=base, head=branch)
+    except ApiError as error:
+        # The answer can be lost after GitHub has opened it.
+        pull = open_already(repository, branch)
+        if not pull:
+            say(f"{branch} is pushed, and no pull request was opened: {error}")
+            return 1
+    command = ["python3", os.path.abspath(__file__), "ready",
+               str(pull["number"]), "--repo", repository.top]
+    if args.base:
+        command += ["--base", args.base]
+    say(f"opened {pull['html_url']}\n  {title}\n  {base} <- {branch}, "
+        f"{len(subjects)} commit(s)\nTo check that it can land:\n  "
+        f"{shlex.join(command)}")
+    return 0
 
 
 # ---- what the pull request is ----------------------------------------------
@@ -704,16 +808,25 @@ def land(repository, args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="ship.py",
-                                     description=__doc__.split("\n")[0])
+                                     description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("ready", "land"):
+    for name in ("open", "ready", "land"):
         command = commands.add_parser(name)
-        command.add_argument("pr", type=int)
+        if name == "open":
+            command.add_argument("body_file", type=Path,
+                                 help="a file with the description")
+            command.add_argument("--title",
+                                 help="default: the first line of the only "
+                                      "commit")
+        else:
+            command.add_argument("pr", type=int)
         command.add_argument("--repo", default=".",
                              help="a directory in a checkout of the repository")
         command.add_argument("--base", metavar="BRANCH",
                              help="the branch it goes to, for a stacked pull "
                                   "request")
+        if name == "open":
+            continue
         command.add_argument("--feedback", metavar="KEY",
                              default=FEEDBACK_NONE,
                              help="the key that ready printed for the comments")
@@ -724,13 +837,16 @@ def main(argv=None):
             command.add_argument("--head", required=True, metavar="COMMIT",
                                  help="the commit that ready printed")
     args = parser.parse_args(argv)
+    if args.command == "open" and not args.body_file.is_file():
+        parser.error(f"{args.body_file} is not a file")
     # A git hook exports these, and they would redirect every git call.
     for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
                  "GIT_COMMON_DIR", "GIT_PREFIX"):
         os.environ.pop(name, None)
     try:
         repository = Repository(args.repo, args.base)
-        return {"ready": ready, "land": land}[args.command](repository, args)
+        return {"open": open_pull, "ready": ready,
+                "land": land}[args.command](repository, args)
     except ApiError as error:
         say(f"refusing: {error}")
         return 1

@@ -12,7 +12,10 @@ It files nothing. Fails when:
   - it names someone as `@name`, which notifies them;
   - the title is empty;
   - a heading is not one the repository uses, or the first or last line is
-    not the one it requires.
+    not the one it requires;
+  - the repository has no label of the name given with --label. The command that
+    files the issue would make a new label. When GitHub cannot be asked, that is
+    a note.
 
 A title over 70 characters gets a note and passes.
 
@@ -43,6 +46,7 @@ import shlex
 import subprocess
 import sys
 import tomllib
+import urllib.parse
 from pathlib import Path
 
 CONFIG_PATHS = (".helen/config.toml", ".agents/.helen/config.toml")
@@ -170,6 +174,22 @@ def problems(title, body, settings, allowed=()):
     return found
 
 
+def label_answer(repo, label):
+    """(problem or None, note or None) for a label, as GitHub has it."""
+    path = f"repos/{repo}/labels/{urllib.parse.quote(label, safe='')}"
+    try:
+        result = subprocess.run(["gh", "api", path], capture_output=True,
+                                text=True)
+    except FileNotFoundError:
+        return None, f"cannot check the label {label}: gh is not installed"
+    if result.returncode == 0:
+        return None, None
+    if "HTTP 404" in result.stderr:
+        return f"label: {repo} has none named \"{label}\"", None
+    why = (result.stderr.strip().splitlines() or ["no answer"])[-1]
+    return None, f"cannot check the label {label}: {why}"
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="check_draft.py",
                                      description=__doc__.split("\n")[0])
@@ -191,6 +211,12 @@ def main(argv=None):
     except (OSError, UnicodeDecodeError) as error:
         sys.exit(f"refusing: cannot read {args.body_file}: {error}")
     found = problems(args.title, body, settings, args.allow)
+    for label in args.label:
+        problem, note = label_answer(settings["repo"], label)
+        if problem:
+            found.append(problem)
+        if note:
+            print(f"note: {note}")
     for problem in found:
         print(problem)
     if found:
@@ -198,13 +224,14 @@ def main(argv=None):
     if len(args.title) > TITLE_LENGTH:
         print(f"note: the title is {len(args.title)} characters; aim for "
               f"{TITLE_LENGTH} or fewer")
-    command = ["gh", "issue", "create", "-R", settings["repo"], "--title",
-               args.title]
+    command = ["gh", "api", f"repos/{settings['repo']}/issues",
+               "-f", f"title={args.title}"]
     for label in args.label:
-        command += ["--label", label]
+        command += ["-f", f"labels[]={label}"]
+    command += ["-F", f"body=@{Path(args.body_file).resolve()}",
+                "--jq", ".html_url"]
     print("ok. After the user says yes, file it with:\n  "
-          + shlex.join(command + ["--body-file",
-                                  str(Path(args.body_file).resolve())]))
+          + shlex.join(command))
     return 0
 
 
