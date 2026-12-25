@@ -70,6 +70,7 @@ import sys
 import time
 import tomllib
 from pathlib import Path
+from urllib.parse import quote
 
 CONFIG_PATHS = (".helen/config.toml", ".agents/.helen/config.toml")
 ALWAYS_PROTECTED = {"main", "master"}
@@ -232,18 +233,20 @@ def pr_merged(branch, tip):
     """True when gh records a MERGED PR from `branch` whose head commit is
     exactly `tip`. The name alone is not enough: a new branch can reuse the
     name of one merged long ago, and its tip, cut from the base,
-    then has that old head as an ancestor. Returns False when there is no
-    PR, gh fails or its output can't be read, so the worktree is kept."""
-    result = subprocess.run(["gh", "pr", "list", "--head", branch, "--state",
-                             "all", "--json", "number,state,headRefOid"],
-                            capture_output=True, text=True)
-    if result.returncode != 0:
-        return False
+    then has that old head as an ancestor. Returns None when gh is missing,
+    fails or prints something else, so the worktree is kept. `gh api`, because
+    a Claude Code cloud session refuses `gh pr`."""
+    path = ("repos/{owner}/{repo}/pulls?state=closed&per_page=100"
+            f"&head={{owner}}:{quote(branch, safe='')}")
     try:
-        return any(pr.get("state") == "MERGED" and pr.get("headRefOid") == tip
-                   for pr in json.loads(result.stdout or "[]"))
-    except (ValueError, AttributeError, TypeError):
-        return False
+        result = subprocess.run(["gh", "api", path], capture_output=True,
+                                text=True)
+        if result.returncode != 0:
+            return None
+        return any(pr["merged_at"] and pr["head"]["sha"] == tip
+                   for pr in json.loads(result.stdout))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 class Landed:
@@ -318,12 +321,15 @@ def verdict(worktree, landed, min_age, protected):
         young = (f", but touched {age:.0f}m ago (< --min-age {min_age:g})"
                  if age < min_age else "")
         tip = git("rev-parse", "HEAD", cwd=path)
-        if pr_merged(branch, tip):
+        merged = pr_merged(branch, tip)
+        if merged:
             why = "landed (PR merged)" + young
         elif not pushed:
             why = "fresh" + young
         else:
             why = "pushed, nothing ahead"
+            if merged is None:
+                why += ", and gh could not say whether its PR merged"
     desc = (f"{'dirty' if dirty else 'clean'}  {branch or '(detached)'}  "
             f"{len(ahead)} ahead, {why}; "
             + ("on origin" if pushed else "not on origin"))
