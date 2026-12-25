@@ -8,7 +8,7 @@ when_to_use: Before opening or merging the PR from experimental to main, or when
 
 ## Applies to
 
-The PR `experimental` → `main` (skill `ship`, "The experimental tier"). Not for the
+The PR `experimental` → `main` (skill `ship`, its extension). Not for the
 per-task PRs onto `experimental`; those only keep `just preflight` green.
 
 ## Why
@@ -34,7 +34,7 @@ stale in the repo until someone regenerates them, and the hand-written prose aro
    that the usage reference does not have (skill `docs-sync`).
 6. `CHANGELOG.md`: every user-visible change since `main` has a line; breaking changes say
    what breaks.
-7. Issues: each per-task PR closed its own at `ship-land` (skill `ship`, step 3), so
+7. Issues: each per-task PR closed its own at `ship-land` (skill `ship`, step 8), so
    this PR's body needs no `Closes` lines. An issue still open that a promoted PR
    resolved is closed by hand, and named in the PR body.
 8. The README notice ("Experimental and unvetted") stays. Do not describe the project as
