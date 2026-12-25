@@ -1,16 +1,16 @@
 {
-  "commit": "4b214f49157760682199bb544c738888cc561c377a683d8d87a48f1be2774770",
+  "commit": "f6602e1f8f68d4fa03180dea74a96d27f3e5674bb8017e6ac06957b73afa9142",
   "files": {
     "helen.py": "d7e4ce2170c2d91e92cccfb731d80c9639d4d8e03979210af9800d1648b8973d",
     "skills/remote/boyscouting/SKILL.md": "d29750ca27817fb67c348ad7f0e883136d3800199d2b96833f8ac9d72e865ded",
     "skills/remote/handoff/SKILL.md": "07a1debd35ee86a60686cf8456d3b4012e645a4c3b70d8b6147bf9ce4a44691d",
     "skills/remote/handoff/scripts/check_handoff.py": "9885eb009f21f0ddb0744cbc8e36251c912c53718c13997ffebc5c66d3b2bb99",
     "skills/remote/investigate-bug/SKILL.md": "3e3354b30cd27d38de74767822d25b191e52da7727a810c9cf4983ba026d49d2",
-    "skills/remote/investigate-bug/scripts/find_records.py": "bed23b61fa1abcd9e3e93765f2e1f0cc180e889c6a7e98dc6fbd812d22f1aacc",
+    "skills/remote/investigate-bug/scripts/find_records.py": "e7001eba54463a68b861ad5d8e5b93429fe56e118b2549dc99c9d7c9b257a92b",
     "skills/remote/propose-issue/SKILL.md": "af48273e5916022d23b8b4b70e8d50eca51439566e29a1c4c2a22f443605318f",
     "skills/remote/propose-issue/scripts/check_draft.py": "0efa869af3c692c65046fb626e50edd31d4eb9821d4ade5ff399b4d7805c4d25",
     "skills/remote/ship/SKILL.md": "8ff0fcb1eac2fa508e21f3ef25a7c77c4e4071d9e32b9a7fd2b7833166e1764d",
-    "skills/remote/ship/scripts/ship.py": "21ff4773b66be914bfcdd057bd145c6d997a04f75fe4f5878e58da2de86c5101",
+    "skills/remote/ship/scripts/ship.py": "5c28d23f566c176810666bd046f2c59e3cc73b0d4104af92f129e6c95570a0a7",
     "skills/remote/use-a-worktree/SKILL.md": "8eb470e87bcde6ab6e159b539675089b7f59e7df374fc2f1fe969c333778f548",
     "skills/remote/use-a-worktree/scripts/worktree.py": "9f09a435cf2f7cf611c806c8613fb07ca3f7c04b44e61e7322e1079915dadd2a"
   }
