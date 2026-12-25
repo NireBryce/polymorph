@@ -104,6 +104,8 @@ CLOSES = re.compile(r"(?<![\w/-])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?"
 # GitHub acts on no keyword in a comment or in code.
 UNREAD = re.compile(r"<!--.*?-->|^ {0,3}(```+|~~~+).*?(?:^ {0,3}\1|\Z)"
                     r"|(?<!`)(`+)(?!`).+?(?<!`)\2(?!`)", re.S | re.M)
+# investigate-bug's find_records.py has a copy of `visible` and of what it uses.
+# helen's tests/test_copies.py fails when the two differ.
 TERMINAL_CODE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]"
                            r"|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)"
                            r"|\x1b[@-Z\\-_]")
