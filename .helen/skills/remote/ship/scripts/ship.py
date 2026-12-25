@@ -38,9 +38,9 @@ comments are not the set that the key names, so that nothing lands unseen.
 
 `land` then does these, and prints each one:
   1. merges, pinned to the commit: one commit by rebase, several by a merge
-     commit, which keeps their messages. A pull request that another one is based
-     on always gets a merge commit: a rebase makes new commits, and the other one
-     would show the old ones again;
+     commit, which keeps their messages. A pull request that another open one is
+     based on, or whose commits another open one has, always gets a merge commit:
+     a rebase makes new commits, and the other one would conflict with them;
   2. updates the local base branch, by fast-forward only. A checkout that is not
      the one it runs from is moved only when it has no changes;
   3. frees the branch: a linked worktree that has it is detached, or removed
@@ -212,6 +212,13 @@ class Repository:
         """The numbers of the open pull requests that go to a branch."""
         return [item["number"] for item in
                 self.pages("pulls", state="open", base=branch)]
+
+    def also_in(self, pull):
+        """The numbers of the other open pull requests that have its commits,
+        such as one that was based on its branch until a moment ago."""
+        return [item["number"] for item in
+                self.pages(f"commits/{pull['head']['sha']}/pulls")
+                if item["state"] == "open" and item["number"] != pull["number"]]
 
     def remote_head(self, branch):
         """The commit `origin` has for a branch, "" when it has none, or None
@@ -526,7 +533,8 @@ def merge_method(repository, pull):
     if chosen != "auto":
         return chosen
     alone = pull["commits"] == 1 \
-        and not repository.based_on(pull["head"]["ref"])
+        and not repository.based_on(pull["head"]["ref"]) \
+        and not repository.also_in(pull)
     return "rebase" if alone else "merge"
 
 
@@ -564,6 +572,10 @@ def ready(repository, args):
         say("note: pull request " + ", ".join(map(str, stacked))
             + f" is based on {branch}. Before this one lands, change its base "
               f"to {repository.base}")
+    if pull["state"] == "open":
+        for number in repository.also_in(pull):
+            if number not in stacked:
+                say(f"note: pull request {number} has these commits too")
     items, bots = read_feedback(repository, args.pr)
     if bots:
         say(f"note: {bots} comment(s) by bots are not shown")

@@ -1,15 +1,17 @@
----
-name: docs-sync
-description: How to check that a change did not leave a doc stale, and fix it in the same change.
-when_to_use: At the end of any change to behaviour, the schema, the CLI, a mapping, or the layout.
----
+# docs-sync in polymorph
 
-# Keeping docs true
-
-## Applies to
-
-The end of any change. A doc that a change made false is fixed in that
-change, not later.
+- Use it at the end of any change to behaviour, the schema, the CLI, a mapping, or the
+  layout.
+- Step 1: run `git diff --stat`. For each changed area, open its owner in the table below,
+  and read the claims that it makes.
+- Step 2: search for the old name, flag, key, or path in `*.md`, `*.toml`, and `.github/`
+  too.
+- Step 4: do not copy counts, versions, or `verified` dates into prose. Name the file or the
+  command.
+- Step 6: run `just docs`. It checks links, that skills are listed, that every CLI
+  subcommand is documented, and the banner.
+- Step 7: say what you checked, and what you could not, such as what only a live harness can
+  show.
 
 ## Where a fact lives
 
@@ -22,16 +24,3 @@ change, not later.
 | check codes (`polymorph manage check`) | `docs/SPEC.md` | `docs/cli.md` restates the table: change both |
 | agent-log line format, kinds, and guard rules | NireBryce/backchannel (`agent_log.py` and `style-guide.md`; changed there, then `nix flake update backchannel` and `just vendor-backchannel` here) | skill `agent-log`, `AGENTS.md`, `vendor/backchannel/README.md` |
 | which mappings are verified | the `verified` key in `src/polymorph/mappings/*.toml` | never copied into prose |
-
-## Do
-
-1. `git diff --stat`; for each changed area, open its owner above and read
-   the claims it makes.
-2. `grep -rn` the old name, flag, key, or path across `*.md`, `*.toml`,
-   `.github/`.
-3. Do not copy counts, versions, or `verified` dates into prose; name the
-   file or command instead. A copy drifts silently.
-4. `just docs` for the mechanical part (links, skills listed, every CLI
-   subcommand documented, banner).
-5. Say what you checked, and what you could not (what only a live harness
-   can show).
