@@ -145,8 +145,9 @@ to `ready`, and it puts that in the `land` command.
 Land the lower one first. Before you do, change the base of the upper one to
 `<base>`, so that it does not depend on what GitHub does when the lower branch is
 deleted. `ready` names each pull request that is based on the branch. The lower
-one lands as a merge commit: a rebase makes new commits, and the upper one would
-show the old ones again. Each one has its own question.
+one lands as a merge commit, also after the base of the upper one was changed: a
+rebase makes new commits, and the upper one would conflict with them. Each one has
+its own question.
 
 ## If something fails
 
