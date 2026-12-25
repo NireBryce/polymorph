@@ -211,12 +211,12 @@ def cmd_new(args):
 
 def patch_id(commit):
     """The diff's identity, stable across rebase. None for a merge commit,
-    which `git patch-id` gives nothing for."""
-    show = subprocess.run(["git", "show", commit], capture_output=True,
-                          text=True)
+    which `git patch-id` gives nothing for. The diff stays bytes, because a file
+    can have any encoding."""
+    show = subprocess.run(["git", "show", commit], capture_output=True)
     pid = subprocess.run(["git", "patch-id", "--stable"], input=show.stdout,
-                         capture_output=True, text=True)
-    fields = pid.stdout.split()
+                         capture_output=True)
+    fields = pid.stdout.decode().split()
     return fields[0] if fields else None
 
 

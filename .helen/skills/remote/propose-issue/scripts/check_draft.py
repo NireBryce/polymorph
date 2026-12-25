@@ -55,7 +55,14 @@ DEFAULTS = {"repo": "", "headings": ["Problem", "Proposal"], "first-line": "",
 TITLE_LENGTH = 70
 SLUG = r"[A-Za-z0-9][\w.-]*/[\w.-]+"
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
-CODE = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.S)
+# Inline code. It ends with its paragraph, so it does not run over a blank line
+# or into a list item, heading, quote, table row or fence. A backtick after a
+# backslash starts none. Another skill's script has a copy of this; helen's
+# tests/test_copies.py fails when they differ.
+INLINE_CODE = (r"(?<![`\\])(?P<ticks>`+)(?!`)"
+               r"(?:(?!\n[ \t]*(?:\n|#{1,6}[ \t]|[-*+][ \t]|\d+[.)][ \t]|[>|]"
+               r"|```|~~~)).)+?(?<!`)(?P=ticks)(?!`)")
+CODE = re.compile(INLINE_CODE, re.S)
 REFERENCES = (
     re.compile(rf"(?<![\w/.-])({SLUG})#\d+\b"),
     re.compile(rf"(?<![\w/.-])({SLUG})@[0-9a-f]{{7,40}}\b"),
@@ -126,10 +133,20 @@ def outside_fences(text):
 
 def without_code(lines):
     """The same lines, with inline code replaced by spaces. A code span may
-    run over a line break."""
-    text = CODE.sub(lambda match: re.sub(r"[^\n]", " ", match[0]),
-                    "\n".join(line for _, line in lines))
-    return list(zip([number for number, _ in lines], text.split("\n")))
+    run over a line break, but not over the end of a heading or a fenced block
+    that was left out."""
+    runs = []
+    for number, line in lines:
+        if not runs or number != runs[-1][-1][0] + 1 \
+                or HEADING.match(runs[-1][-1][1]):
+            runs.append([])
+        runs[-1].append((number, line))
+    found = []
+    for run in runs:
+        text = CODE.sub(lambda match: re.sub(r"[^\n]", " ", match[0]),
+                        "\n".join(line for _, line in run))
+        found += zip([number for number, _ in run], text.split("\n"))
+    return found
 
 
 def references(text, own, allowed):

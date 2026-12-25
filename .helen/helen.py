@@ -30,7 +30,9 @@ config.toml:
 `sync` copies the listed skills from the commit in lock.json. With no lock
 file, or with --update, it takes the commit `ref` names and records it. It
 then links every remote and local skill into `.agents/skills/`, and creates
-the `.claude/skills` link to that directory when the path is free. --from
+the `.claude/skills` link to that directory when the path is free. When it is
+not, sync changes nothing there, and names the skills that Claude Code does not
+see. --from
 copies from a local helen checkout instead, uncommitted edits included;
 `check` fails on a copy of uncommitted edits, so one cannot land unnoticed.
 sync refuses to overwrite a remote copy that was edited, unless --force.
@@ -44,8 +46,9 @@ it takes the skill from the commit in lock.json, so that no other skill
 changes. Scripts and tests that the old skill kept elsewhere stay.
 
 `check` changes nothing and uses no network. It fails when a file differs
-from the lock, a listed skill is missing, a link is missing or wrong, or an
-extension names a skill that is not listed.
+from the lock, a listed skill is missing, a link is missing or wrong, an
+extension names a skill that is not listed, or `.claude/skills` exists and a
+skill cannot be reached through it.
 
 Exit status: 0; 1 on a refusal or a failed check; 2 on usage.
 Python 3.11+, standard library only.
@@ -193,6 +196,22 @@ class Target:
                       for name in self.local_skills())
         return {directory / name: path for name, path in wanted.items()}
 
+    def unseen(self):
+        """What to tell the user when `.claude/skills` is there and does not lead
+        to every skill; "" otherwise. Claude Code reads only that directory."""
+        claude = self.top / ".claude" / "skills"
+        if not claude.is_symlink() and not claude.exists():
+            return ""
+        names = [link.name for link, skill in self.links().items()
+                 if os.path.realpath(claude / link.name)
+                 != os.path.realpath(skill)]
+        if not names:
+            return ""
+        return ("Claude Code does not see " + ", ".join(names)
+                + ": .claude/skills is not a link to .agents/skills. Move the "
+                "skills it holds to " + str(self.local.relative_to(self.top))
+                + ", delete it, and run sync; or link each one there")
+
     def name_clashes(self):
         return sorted(set(self.skills) & set(self.local_skills()))
 
@@ -330,6 +349,8 @@ def sync(target, args, replaced=(), prepare=lambda: None):
     write_links(target)
     print(f"synced {len(target.skills)} skill(s) from "
           + (f"helen {commit[:12]}" if commit else "uncommitted edits"))
+    if target.unseen():
+        print(f"left to do: {target.unseen()}")
     return 0
 
 
@@ -467,6 +488,8 @@ def cmd_check(args):
     for link, skill in target.links().items():
         if not points_at(link, skill):
             problems.append(f"not linked: {link.relative_to(target.top)}")
+    if target.unseen():
+        problems.append(target.unseen())
     for problem in problems:
         print(problem)
     if not problems:

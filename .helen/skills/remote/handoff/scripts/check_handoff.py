@@ -8,8 +8,8 @@ It commits, pushes and opens nothing. Fails when:
   - the branch has no commit that its base lacks;
   - a file is changed or untracked. The next session cannot see it. --leave
     accepts a path that belongs to somebody else, or a directory of them;
-  - the note lacks a section, or a section is empty. A template's comment
-    counts as empty;
+  - the note lacks a section, or a section is empty. Text under a subheading
+    counts for the section, and a template's comment does not;
   - the note's first or last line is not the one the repository requires.
 
 It prints a note when git has a stash from this branch, and when the note is
@@ -50,7 +50,7 @@ LONG_NOTE = 60
 SHOWN = 20
 SLUG = r"[A-Za-z0-9][\w.-]*/[\w.-]+"
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
-HEADING = re.compile(r"^ {0,3}#{1,6}\s+(.*?)\s*#*\s*$")
+HEADING = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 
 
 def git(*args, repo):
@@ -149,8 +149,10 @@ def branch_problems(top, settings):
 
 
 def sections(note):
-    """{heading: its text}, headings in a fenced block not counted."""
-    found, name, fence = {}, None, None
+    """{heading: its text and that of the headings below it}, headings in a
+    fenced block not counted."""
+    found, fence = {}, None
+    inside = []     # (level, name) of each heading that the line is under
     for line in re.sub(r"<!--.*?-->", "", note, flags=re.S).splitlines():
         match = FENCE.match(line)
         if fence:
@@ -160,10 +162,12 @@ def sections(note):
         elif match:
             fence = match[1]
         elif match := HEADING.match(line):
-            name = match[1]
-            found.setdefault(name, "")
+            level = len(match[1])
+            inside = [outer for outer in inside if outer[0] < level]
+            inside.append((level, match[2]))
+            found.setdefault(match[2], "")
             continue
-        if name is not None:
+        for name in {name for _, name in inside}:
             found[name] += line + "\n"
     return found
 
