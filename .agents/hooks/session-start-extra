@@ -1,0 +1,3 @@
+#!/bin/sh
+# What only this repository says when a session starts. helen's session-start.sh runs it.
+echo "guards: git-guard matches only the Bash tool. Under another harness, shell or tool it does not run: warn the user before any destructive git command."

@@ -19,6 +19,8 @@
 #    unrelated change does not block them. `--pathspec-from-file` counts as the whole
 #    tree. Taking paths from a tree-ish counts the untracked and ignored files that it
 #    would overwrite too. `clean` counts what it deletes, the others tracked changes.
+#    `checkout --ours` and `--theirs` do not count a path that a rebase, merge,
+#    cherry-pick or revert left in conflict.
 #    The repository is the payload's `cwd`, moved by each `cd <dir>` before the git
 #    command, then by `git -C <dir>`. The status runs without GIT_DIR, GIT_WORK_TREE
 #    and GIT_INDEX_FILE, with core.fsmonitor off so that it runs no program that the
@@ -128,7 +130,7 @@ sub_args() {
     done < <(grep -oE "(^|[^[:alnum:]_-])git(([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+)|([[:space:]]+-[^[:space:]]+))*[[:space:]]+$2([[:space:]][^;&|()<>]*)?" <<<"$1" || true)
 }
 
-co_first=""; co_paths=(); co_whole=0; co_single=0; rm_paths=()
+co_first=""; co_paths=(); co_whole=0; co_single=0; co_side=0; rm_paths=()
 
 # parse_checkout <args>: succeed when `git checkout <args>` may write paths
 # into the worktree (`checkout [<tree-ish>] [--] <paths>`), setting
@@ -140,12 +142,13 @@ co_first=""; co_paths=(); co_whole=0; co_single=0; rm_paths=()
 #   co_single -- 1 for a lone word with no `--`: a branch switch when it
 #                resolves as a commit, a path discard otherwise (the caller
 #                decides, in the target repo)
+#   co_side   -- 1 for --ours or --theirs, which take one side of a conflict
 # -b/-B/--orphan take a start point, never paths.
 parse_checkout() {
     local t dd=0 pathopt=0 skip=0
     local -a w pos=() after=()
     read -ra w <<<"$1"
-    co_first=""; co_paths=(); co_whole=0; co_single=0
+    co_first=""; co_paths=(); co_whole=0; co_single=0; co_side=0
     for t in "${w[@]}"; do
         if [ "$skip" = 1 ]; then skip=0; continue; fi
         if [ "$dd" = 1 ]; then after+=("$t"); continue; fi
@@ -154,7 +157,8 @@ parse_checkout() {
             -b|-B|--orphan|--orphan=*|-[a-zA-Z]*[bB]) return 1 ;;
             --pathspec-from-file) co_whole=1; skip=1 ;;
             --pathspec-from-file=*) co_whole=1 ;;
-            --ours|--theirs|--conflict=*|-p|--patch) pathopt=1 ;;
+            --ours|--theirs) pathopt=1; co_side=1 ;;
+            --conflict=*|-p|--patch) pathopt=1 ;;
             -*) ;;
             *) pos+=("$t") ;;
         esac
@@ -479,6 +483,18 @@ while IFS= read -r seg; do
     if ! status=$("${g[@]}" status --porcelain "${uflags[@]}" "${pathspec[@]}" 2>/dev/null); then
         unverified="'git status' failed in $gdir, so the tree's state is unknown"
         continue
+    fi
+    # Taking one side of a conflict, in paths that the command names, during a
+    # rebase, merge, cherry-pick or revert: the commits have both sides, and
+    # `checkout -m` makes the conflict again. Every other change still counts.
+    if [ "$op" = paths ] && [ "$co_side" = 1 ] && [ -z "$treeish" ] \
+        && [ "${#pathspec[@]}" -gt 0 ]; then
+        for ref in REBASE_HEAD MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD; do
+            if "${g[@]}" rev-parse -q --verify "$ref" >/dev/null 2>&1; then
+                status=$(grep -vE '^(DD|AU|UD|UA|DU|AA|UU) ' <<<"$status" || true)
+                break
+            fi
+        done
     fi
     # clean leaves tracked changes alone: count only what it deletes.
     if [ "$op" = untracked ] || [ "$op" = ignored ]; then
