@@ -24,7 +24,7 @@ jobs:
       # commits were checked on their PR. Old wrong trailers stay as they are.
       - name: Co-Authored-By trailers on this PR's commits
         if: github.event_name == 'pull_request'
-        run: python3 scripts/check_trailers.py HEAD^1..HEAD^2
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+        run: python3 .agents/checks/check_trailers.py HEAD^1..HEAD^2
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - name: just preflight
         run: nix shell nixpkgs#just nixpkgs#python3 --command just preflight

@@ -1,50 +1,38 @@
 #!/usr/bin/env python3
-"""Fails when a kaomoji or a text face is in a repo file, a commit message
-or a PR body.
+# Written by `helen.py checks sync` from helen, by [checks] in helen's
+# config.toml. Change it there: `helen.py check` fails on an edit here.
+"""Fail when a kaomoji or a text face is in a file, a commit message or the text of a pull
+request.
 
-  no_faces.py [check [<path>...]] tracked files (default: every one)
-  no_faces.py message <file>      a commit message or PR body file
+  no_faces.py [check [<path>...]]   the files that git tracks (default: every one)
+  no_faces.py message <file>        a commit message, or the text of a pull request
 
-AGENTS.md ("Kaomoji and emoji go in the transcript only") has agents use
-kaomoji in chat and keep them out of anything read without the
-conversation. This enforces the face half of that rule. Emoji are not
-checked: the repo uses some on purpose (hook warnings, the PR disclosure
-line).
+An agent can use a face in a chat. In a file or a commit, a reader does not have the
+conversation, and the face says nothing. Emoji are not checked.
 
 What counts as a face:
-  kaomoji      a whitespace-separated token of 3 or more characters with at
-               least 2 characters from FACE_GLYPHS. Two, so that a lone
-               degree sign or middle dot in prose passes.
-  ASCII face   a standalone token from ASCII_FACES. Standalone means
-               whitespace or the start of the line before it, and
-               whitespace, the end of the line or . , ! ? after it, so
-               `x: (y)`, URLs and `${var:-default}` do not match.
-  shrug        the shrug, which has spaces-free ASCII arms around a face.
-Reversed faces, `8` as eyes and `0` as eyes are left out: on 2026-12-07
-they matched over 600 lines of code (`];` in bash, `do:`, `0.0`, `80`) and
-no face.
+  kaomoji      a word of 3 or more characters, 2 or more of them from FACE_GLYPHS. With one,
+               a degree sign or a middle dot in prose would count.
+  text face    a word from ASCII_FACES. A space or the start of the line is before it, and a
+               space, the end of the line or one of . , ! ? is after it, so that `x: (y)`,
+               a URL and `${var:-default}` do not count.
+  shrug        the one with arms of ASCII signs around a face.
+Faces that look to the left, and `8` or `0` as eyes, do not count, because code has too many
+words of that shape, such as `];`, `do:` and `0.0`.
 
-A line containing `no-faces: allow` is skipped, for text that has to show
-a face (this lint's own docs). This script and its test are skipped whole
-(EXEMPT): they are made of faces. In `message` mode, lines starting with
-`#` are skipped too, since git strips them from a commit message.
+A line with `no-faces: allow` is not read. This script is not read either. In a commit
+message, lines that start with `#` are not read, because git removes them.
 
-Ported from NireBryce/nixos-configs `flake/scripts/no_faces.py` (2026-12-08);
-the dates above are that repo's.
-
-Exit status: 0 nothing found, 1 a face found, 2 usage error.
+Exit status: 0 when there is no face, 1 when there is one, 2 on wrong use.
 """
 import pathlib
 import re
 import subprocess
 import sys
 
-REPO = pathlib.Path(__file__).resolve().parents[1]
+REPO = pathlib.Path(__file__).resolve().parents[2]
 ALLOW_MARKER = "no-faces: allow"
-EXEMPT = frozenset({
-    REPO / "scripts/no_faces.py",
-    REPO / "tests/test_no_faces.py",
-})
+ITSELF = pathlib.Path(__file__).resolve()
 
 # Characters kaomoji are built from that prose and code almost never use.
 # ASCII punctuation is left out: it is too common to count on its own.
@@ -89,7 +77,7 @@ def faces_in(line):
 def faces_in_text(text, skip_comments=False):
     """[(line number, face)] for a whole text."""
     hits = []
-    for number, line in enumerate(text.splitlines(), 1):
+    for number, line in enumerate(text.split("\n"), 1):
         if skip_comments and line.startswith("#"):
             continue
         hits += [(number, face) for face in faces_in(line)]
@@ -111,7 +99,7 @@ def cmd_check(paths):
     found = 0
     for path in paths or tracked_files():
         path = pathlib.Path(path).resolve()
-        if path in EXEMPT:
+        if path == ITSELF:
             continue
         try:
             text = path.read_text(encoding="utf-8")
@@ -142,7 +130,7 @@ def main(argv):
     if found:
         sys.stdout.flush()  # the list first: the summary below says "above"
         print(f"\nno-faces: {found} kaomoji or text face(s) above. They"
-              " belong in the chat transcript only (AGENTS.md, Conventions).",
+              " belong in a chat only.",
               file=sys.stderr)
         return 1
     return 0

@@ -14,7 +14,7 @@ page is the full guide, and both get edited in the same change.
   does: `duration_seconds`, not `d`; `flag_results`, not `caps`.
 - **No one-letter names in code you write**, unless the letter is the idiom
   of the code right beside it (`i, rec` in this repo's existing loops); mark
-  that line `# short-name: ok`. `just lint` runs `scripts/short_names.py`:
+  that line `# short-name: ok`. `just lint` runs `.agents/checks/short_names.py`:
   a Python file may not gain one, and files not yet cleaned are listed in
   `scripts/short-names-baseline.json`, whose counts may only fall (after
   cleaning one, `just short-names update`). Match the neighbors before you

@@ -1,9 +1,11 @@
 {
-  "commit": "ae247d4863d2ee3be81b2d6a0446a69bcefbf06cc849689661fb96c7d4213f13",
+  "commit": "9f31a174b0b89871abcaf894196260bc1e394b3b88f126d5defb9602e4cced93",
   "files": {
-    "helen.py": "793da7be3c5951bb383e186b9388cf08853091d9431e9390bec8eac08c81aa7d",
+    "helen.py": "1300bc68d387ee59aeafa963aeb1e6d14aa84aff93c1d8cc861fdfa9dc884efe",
     "skills/remote/boyscouting/SKILL.md": "d29750ca27817fb67c348ad7f0e883136d3800199d2b96833f8ac9d72e865ded",
     "skills/remote/docs-sync/SKILL.md": "21e8d2c34270781852480163eb1536b35b12ee8bb47c8c9f327b21bb392304b4",
+    "skills/remote/guards-without-hooks/SKILL.md": "e6f28fcb56d97f5ab1929ba39b23a947e2f4add0bd4b0a59a7f80c8bc430e4da",
+    "skills/remote/guards-without-hooks/scripts/guard_check.py": "3860435ff326469a6ce6dc7caac0886ce84a01912d5d7ef21431e32478ba3794",
     "skills/remote/handoff/SKILL.md": "6cb589ab5333a41cb4cae81c25ef2aea7d0539232cd9141ad9756656ae034ea7",
     "skills/remote/handoff/scripts/check_handoff.py": "e05628a399f393abb009137b660a46655ad8be257271ebdc4881d722d7d9e754",
     "skills/remote/handoff/scripts/read_handoff.py": "684afbf54f0eb2ad56ebe546d4bef1243a80f2d8530ef2fb358f5d17a63f0b5a",

@@ -13,7 +13,7 @@ skill `promote-to-main` describes. The step numbers here are the skill's.
   - Say which rung you reached (unit tests, ran the CLI, live harness).
   - End the body, before the last line, with `## Risk and impact`: a risk and an impact
     out of 10, with one line of reason each, on the scale in `wiki/risk-and-impact.md`.
-  - Run `python3 scripts/no_faces.py message <body-file>` first. It exits 1 and names the
+  - Run `python3 .agents/checks/no_faces.py message <body-file>` first. It exits 1 and names the
     line when the body has a kaomoji or a text face.
 - Step 5: run `just ship-ready <n>`. Read its exit status before you go on.
 - Step 8: run `just ship-land <n> --head <commit>`, or the command that `ship-ready`

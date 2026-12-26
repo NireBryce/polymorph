@@ -1,68 +1,48 @@
 #!/usr/bin/env python3
-"""Flag one-character variable names in the repo's Python files.
+# Written by `helen.py checks sync` from helen, by [checks] in helen's
+# config.toml. Change it there: `helen.py check` fails on an edit here.
+"""Fail when a Python file gets a new name of one letter.
 
-A name like `r`, `p` or `m` says nothing at the point of use, and the same
-letter meant different things in neighbouring functions (`r` was a result, a
-repo, and an imported module in three test files). Use a name that says what
-the value is: `result`, `repo`, `match`, `path`. `_` (a value being ignored) is
-the only one-character name allowed.
+  short_names.py check            fail when a file has more or fewer than its baseline
+  short_names.py list [<path>...] print each one, with its file and line
+  short_names.py update           write the counts of now into the baseline
 
-    short_names.py check            # fail on any file over its baseline
-    short_names.py list [PATH...]   # print every site, file:line: name
-    short_names.py update           # rewrite the baseline to current counts
+A name such as `r` says nothing at the place where it is used, and can mean something else
+in the next function. Use a name that says what the value is, such as `result` or `repo`.
+`_`, for a value that is not used, is allowed.
 
-What counts: a variable, a function parameter, an `except ... as` name, a
-function or class name, and an `import ... as` alias. Names in comments and
-strings do not count (the check reads the syntax tree).
+Variables, parameters, `except ... as` names, functions, classes and `import ... as` names
+count. The script reads the syntax tree, so comments and strings do not.
 
-A file under `short-names-baseline.json` is one nobody has cleaned yet. Its
-count may not rise, and `check` also fails when the count has dropped below the
-baseline, so the baseline only ever shrinks: run `update` and commit the
-smaller file. A file not in the baseline must have no one-character names.
-Every file the baseline does not list is held to zero, including new files.
-Vendored code (`vendor/`) is not checked: it is compared with its upstream.
+The baseline is for files from before the check. It has a count for each of them, which can
+only become smaller: `check` also fails when a file has fewer names than its count, and
+`update` then writes the new one. A file that is not in the baseline has to have none.
 
-A site that truly needs a one-character name (coordinates named `x` and `y`
-in a geometry helper, say) takes a trailing `# short-name: ok` comment on the
-line, which the check skips. Say why next to it; none exist so far.
+It reads the `*.py` files that git tracks, without those whose path starts with an entry of
+`exclude`, such as copies of other people's code. To allow a name, write `# short-name: ok`
+at the end of its line.
 
-Ported from NireBryce/nixos-configs `flake/scripts/short_names.py` (2026-12-08).
-
-Fixture test: `tests/test_short_names.py`. It builds a file with each kind of
-site and asserts they are all found.
+Exit status: 0, 1 when `check` fails, 2 on wrong use.
 """
 import ast
 import json
-import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-BASELINE = HERE / "short-names-baseline.json"
+REPO = Path(__file__).resolve().parents[2]
+BASELINE = REPO / "scripts/short-names-baseline.json"
+EXCLUDED = tuple(["vendor/"])
 ALLOWED = {"_"}
-# Copied code that is checked against its source elsewhere: renaming in it is
-# drift (vendor/backchannel is compared with the commit flake.lock pins).
-EXCLUDED_PREFIXES = ("vendor/",)
 PRAGMA = "# short-name: ok"
 
 
-def repo_root():
-    # a hook in a linked worktree runs with GIT_DIR set; git then takes the cwd
-    # (scripts/ under -C) as the top level, so ask without it
-    env = {key: value for key, value in os.environ.items() if key not in ("GIT_DIR", "GIT_WORK_TREE")}
-    result = subprocess.run(["git", "-C", str(HERE), "rev-parse", "--show-toplevel"],
-                            capture_output=True, text=True, env=env)
-    if result.returncode != 0:
-        sys.exit("short_names: not inside a git repository")
-    return Path(result.stdout.strip())
-
-
-def tracked_python_files(root):
-    result = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "*.py"],
-                            capture_output=True, text=True)
+def tracked_python_files():
+    result = subprocess.run(["git", "-C", str(REPO), "ls-files", "-z", "*.py"],
+                            capture_output=True, text=True, check=True)
     return [name for name in result.stdout.split("\0")
-            if name and not name.startswith(EXCLUDED_PREFIXES)]
+            if name and not name.startswith(EXCLUDED)]
 
 
 def is_short(name):
@@ -73,7 +53,7 @@ def find_sites(source):
     """-> sorted list of (line, name) for each one-character name in `source`.
 
     Raises SyntaxError when the source does not parse."""
-    lines = source.splitlines()
+    lines = re.split(r"\r\n|\r|\n", source)   # as the syntax tree counts them
     sites = set()
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Name):
@@ -95,12 +75,11 @@ def find_sites(source):
     return sorted(sites)
 
 
-def count_by_file(root, files):
+def count_by_file(files):
     counts = {}
     for name in files:
         try:
-            source = (root / name).read_text()
-            sites = find_sites(source)
+            sites = find_sites((REPO / name).read_text())
         except (SyntaxError, UnicodeDecodeError, OSError) as error:
             print(f"short_names: skipped {name}: {error}", file=sys.stderr)
             continue
@@ -119,8 +98,8 @@ def write_baseline(counts):
     BASELINE.write_text(json.dumps(dict(sorted(counts.items())), indent=2) + "\n")
 
 
-def cmd_check(root):
-    counts = count_by_file(root, tracked_python_files(root))
+def cmd_check():
+    counts = count_by_file(tracked_python_files())
     baseline = load_baseline()
     problems = []
     for name, count in sorted(counts.items()):
@@ -146,19 +125,19 @@ def cmd_check(root):
     return 0
 
 
-def cmd_list(root, paths):
-    files = paths or tracked_python_files(root)
+def cmd_list(paths):
+    files = paths or tracked_python_files()
     shown = 0
     for name in files:
-        for line, variable in find_sites((root / name).read_text()):
+        for line, variable in find_sites((REPO / name).read_text()):
             print(f"{name}:{line}: {variable}")
             shown += 1
     print(f"{shown} site(s)", file=sys.stderr)
     return 0
 
 
-def cmd_update(root):
-    counts = count_by_file(root, tracked_python_files(root))
+def cmd_update():
+    counts = count_by_file(tracked_python_files())
     write_baseline(counts)
     print(f"wrote {BASELINE.name}: {len(counts)} file(s)")
     return 0
@@ -166,13 +145,12 @@ def cmd_update(root):
 
 def main(argv):
     command = argv[0] if argv else "check"
-    root = repo_root()
     if command == "check":
-        return cmd_check(root)
+        return cmd_check()
     if command == "list":
-        return cmd_list(root, argv[1:])
+        return cmd_list(argv[1:])
     if command == "update":
-        return cmd_update(root)
+        return cmd_update()
     print(__doc__, file=sys.stderr)
     return 2
 

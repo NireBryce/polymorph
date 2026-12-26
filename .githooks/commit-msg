@@ -11,7 +11,7 @@
 #
 # The backstop, not the first line: .agents/settings.json sets Claude
 # Code's `attribution.commit` to the canonical trailer. CI runs
-# scripts/check_trailers.py over a PR's commits for clones that never ran
+# .agents/checks/check_trailers.py over a PR's commits for clones that never ran
 # `just install-hooks`. The key match takes any capitalization, since
 # Claude Code's own default is `Co-authored-by: Claude <...>` (bracket
 # classes, not a case-insensitive flag: BSD sed has none).
@@ -36,7 +36,7 @@ fi
 # "Kaomoji and emoji go in the transcript only"). Refused rather than
 # corrected: there is no safe rewrite of a face.
 repo_root="$(git rev-parse --show-toplevel)"
-if ! python3 "${repo_root}/scripts/no_faces.py" message "${msg_file}" >&2; then
+if ! python3 "${repo_root}/.agents/checks/no_faces.py" message "${msg_file}" >&2; then
     echo "commit-msg: remove the face(s) above from the commit message" >&2
     exit 1
 fi
