@@ -14,7 +14,7 @@ from pathlib import Path
 from .conformance import fixture_files, run_fixtures
 from .decisions import DECISIONS_DIR, load_decisions
 from .hook_reads import HOOK_READS_FILE, HookReadsError
-from .generate import enabled_targets, fail_open_targets, generate_target
+from .generate import ENABLED_FILE, enabled_targets, fail_open_targets, generate_target, skill_log_path
 from .mapping import BUILTIN_DIR, Mapping, MappingError, load_mapping
 from .reader_claude import SETTINGS, ReaderError, read_claude, resolve_script
 from .validate import validate_mapping
@@ -31,6 +31,7 @@ CODES = {
     "mapping-untested-live": ("note", "Block semantics and ask enforcement are unproven without a live test."),
     "direct-ask-unenforceable": ("warning", "A direct-delivery mapping sets ask = false: no adapter runs, so nothing sets GUARD_ASK_ENFORCED and the hook cannot observe the claim (issue #34)."),
     "direct-json-answers-ignored": ("warning", "A direct-delivery mapping sets json_answers = false: the harness ignores a hook's JSON deny or ask, so a guard that answers JSON fails open there and only exit 2 blocks."),
+    "skill-load-unrecorded": ("warning", "skill_log is set in config.toml, but this target's mapping has no [skill_load] table, so its skill loads are not recorded."),
     "fail-open-enabled": ("warning", "A target is listed under fail_open in config.toml: when its guard hook cannot run, the adapter lets the tool call proceed."),
     "exit2-unhonoured": ("warning", "A mapping's deny or ask route renders as exit 2 while exit_2_blocks is false: the exit the route relies on is the one the mapping says does not block (issue #49)."),
     "hook-outside-hooks-dir": ("error", "A hook command is not a bare script under .agents/hooks/."),
@@ -178,6 +179,19 @@ def check_loadout(repo: Path, name: str) -> list[Finding]:
 
 # --- driver -----------------------------------------------------------------
 
+def check_skill_load(repo: Path, name: str, mapping: Mapping) -> list[Finding]:
+    """skill_log is set and this target's mapping has no [skill_load]: its skill loads go unrecorded."""
+    try:
+        skill_log = skill_log_path(repo)
+    except ValueError:
+        return []   # an invalid skill_log already fails the generated-drift computation
+    if skill_log is None or mapping.skill_load is not None:
+        return []
+    return [_f("skill-load-unrecorded", name,
+               f"skill_log is set, but the {name} mapping has no [skill_load] table (no skill-load hook is "
+               f"known), so no skill load from {name} reaches {skill_log}", ENABLED_FILE)]
+
+
 def run_check(repo: str | Path = ".", harnesses: list[str] | None = None) -> list[Finding]:
     repo = Path(repo).resolve()
     findings: list[Finding] = []
@@ -212,6 +226,7 @@ def run_check(repo: str | Path = ".", harnesses: list[str] | None = None) -> lis
                                "the tool call proceed (visibly)", ".polymorph/basecamp/config.toml"))
         findings += check_fixtures(repo, name, mapping)
         findings += check_loadout(repo, name)
+        findings += check_skill_load(repo, name, mapping)
         if canon is None:
             continue
         decisions_file = f"{DECISIONS_DIR}/{name}.toml"

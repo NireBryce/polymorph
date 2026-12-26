@@ -4,7 +4,11 @@ exists to catch, and the names it must leave alone.
 
 Run: python3 tests/test_short_names.py
 """
+import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -64,6 +68,30 @@ class FindSites(unittest.TestCase):
     def test_syntax_error_propagates(self):
         with self.assertRaises(SyntaxError):
             short_names.find_sites("def (:\n")
+
+
+class RepoRoot(unittest.TestCase):
+    def test_finds_the_worktree_root_when_a_hook_sets_git_dir(self):
+        # git runs a linked worktree's hooks with an absolute GIT_DIR and the
+        # worktree root as cwd; asked from scripts/, git then calls scripts/ the top level
+        with tempfile.TemporaryDirectory() as scratch:
+            main_checkout = Path(scratch) / "main"
+            worktree = Path(scratch) / "linked"
+            git = ["git", "-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]
+            subprocess.run(git + ["init", "-q", str(main_checkout)], check=True)
+            subprocess.run(git + ["-C", str(main_checkout), "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+            subprocess.run(git + ["-C", str(main_checkout), "worktree", "add", "-q", str(worktree)], check=True)
+            (worktree / "scripts").mkdir()
+            shutil.copy(Path(short_names.__file__), worktree / "scripts" / "short_names.py")
+            git_dir = subprocess.run(["git", "-C", str(worktree), "rev-parse", "--absolute-git-dir"],
+                                     capture_output=True, text=True, check=True).stdout.strip()
+            result = subprocess.run(
+                [sys.executable, "-c", "import short_names; print(short_names.repo_root())"],
+                cwd=worktree, capture_output=True, text=True,
+                env={"PATH": os.environ["PATH"], "GIT_DIR": git_dir,
+                     "PYTHONPATH": str(worktree / "scripts")})
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(Path(result.stdout.strip()).resolve(), worktree.resolve())
 
 
 if __name__ == "__main__":

@@ -35,6 +35,9 @@ Output, per target: `[NAME] wrote|would write|unchanged PATH (DRIFT|ok)`, then i
 lines:
 
 - `warning:` the mapping has no `verified` field.
+- `warning: skill loads are not recorded for this harness` -- `skill_log` is set in
+  `config.toml` and the target's mapping has no `[skill_load]` table, so no recorder hook
+  is written for it ([`record-skill-load`](#record-skill-load)).
 - `warning: sessions already running will not load the new hooks; restart the session` --
   printed under the `wrote` and `unchanged` lines of a run that wrote or found the config
   already generated (`--check` prints nothing: it writes nothing). Hook wiring is read when a
@@ -42,7 +45,8 @@ lines:
 - `question:` an undecided mismatch (see below); the target is then `NOT WRITTEN`.
 - `decided:` / `weakened:` a recorded decision that was applied; `weakened` for `run-empty` and for a `substitute` that moves the hook to a different event.
 - `warning: stale decision` a decision whose id matches nothing now.
-- `note:` harness payload fields no hook reads. Never a question.
+- `note:` harness payload fields no hook reads, or, for a `direct` target with a
+  skill-load hook, that the hook needs `python3 -m polymorph` importable. Never a question.
 - `unmapped setting:` a setting with no cross-harness meaning.
 
 **Decisions.** When a target lacks an event (`no-event`), a tool class (`no-tool-class`) or a
@@ -88,6 +92,7 @@ grouped by target, then a summary line.
 | `direct-ask-unenforceable` | warning | A `direct` mapping sets `ask = false`: the hook runs bare, so nothing sets `GUARD_ASK_ENFORCED` and the hook cannot see the claim. |
 | `direct-json-answers-ignored` | warning | A `direct` mapping sets `json_answers = false`: the harness ignores a hook's JSON deny or ask, so a guard answering JSON fails open there; the script must exit 2 to block. |
 | `hook-reads-invalid` | error | `hook-reads.toml` fails validation, or names a script no registered hook uses. |
+| `skill-load-unrecorded` | warning | `skill_log` is set in `config.toml` and the target's mapping has no `[skill_load]` table: its skill loads are not recorded. |
 | `fail-open-enabled` | warning | A target is listed under `fail_open` in `config.toml`: a guard fault lets the call proceed. |
 | `exit2-unhonoured` | warning | A `deny`/`ask` route rendered as exit 2 while `exit_2_blocks` is false: the mapping relies on the one code it says does not block. |
 | `hook-outside-hooks-dir` | error | A hook command is not a bare script under `.agents/hooks/`. |
@@ -133,6 +138,8 @@ Output, per harness:
   printed once by an equip that wrote or found the config already generated (`--dry-run`
   prints nothing; a `NOT WRITTEN` target prints nothing either). Hook wiring is read when a
   session starts, so a session opened before the config landed never sees the new hooks.
+- `warning:` and `note:` lines -- the same ones `manage generate` prints for this target
+  (an unverified mapping, skill loads not recorded, payload fields no hook reads).
 - `honoured surface:` the discover-and-report kinds the coverage table says the harness
   honours. With no coverage table: `coverage: no coverage table; nothing is known` --
   nothing is claimed.
@@ -215,9 +222,17 @@ polymorph manage adopt [--repo .] [--dry-run] [--no-links]
 Moves a repo's agent files at rest into the basecamp store and replaces each original path
 with a relative symlink into it — the maintainer-side conversion that puts a repo into
 store-and-symlink shape (issue #24). Candidates: `AGENTS.md`, `CLAUDE.md`,
-`.agents/skills/` (to `skills/`), `.claude/rules/` and `.agents/rules/` (to
-`rules/claude/`, `rules/agents/`). Hook scripts and `.agents/settings.json` are never
-touched: they stay where the harness reads them.
+`.claude/rules/` and `.agents/rules/` (to `rules/claude/`, `rules/agents/`). Hook scripts,
+`.agents/settings.json`, and `.agents/skills/` are never touched: they stay where the
+harness reads them, and a tool such as [helen](https://github.com/NireBryce/helen) can
+keep the skills. A repo whose skills an older `adopt` moved into the store keeps working.
+To move them back:
+
+```sh
+git rm --cached .agents/skills
+rm .agents/skills
+git mv .polymorph/basecamp/skills .agents/skills
+```
 
 Per candidate it prints one of `moved|already|absent|refused [kind] PATH`, then a count
 line. Refusals (per path; exit 1 when any): a path that is already a symlink is left alone
@@ -281,13 +296,13 @@ git yourself — polymorph never edits `.gitignore`.
 ## `adapter`
 
 ```
-polymorph adapter --harness NAME [--mappings DIR] [--trust-dir DIR ...] [--timeout S] [--fail-open] -- SCRIPT
+polymorph adapter --harness NAME [--mappings DIR] [--trust-dir DIR ...] [--repo DIR] [--timeout S] [--fail-open] -- SCRIPT
 ```
 
 The runtime shim. Generated configs call it; you rarely do, except to test by hand.
 Reads the harness's JSON payload on stdin, runs SCRIPT (which must be a file under the
-repo's `.agents/hooks/`; the repo is the nearest ancestor of the working directory with an
-`.agents/` folder), and writes the harness-shaped answer to stdout/stderr and exits with
+repo's `.agents/hooks/`; the repo is `--repo`, or the nearest ancestor of the working
+directory with an `.agents/` folder), and writes the harness-shaped answer to stdout/stderr and exits with
 its exit code. `--timeout S` kills the hook after S seconds (default 60); a killed or mis-used adapter
 lands in the same fault path as every other fault -- a usage error, an invalid mapping, or
 a timeout. By default a fault blocks the call (`polymorph adapter: this tool call was BLOCKED
@@ -297,6 +312,53 @@ because the guard hook could not run (...)`, through the mapping's deny route, e
 writes it into the command for targets listed under `fail_open` in `config.toml`. The `--`
 is required. Details and failure behaviour:
 [Concepts](concepts.md#delivery-direct-and-adapter).
+
+## `record-skill-load`
+
+```
+polymorph record-skill-load --harness NAME [--repo DIR] -- LOG
+```
+
+The skill-load recorder. `manage generate` registers it on the event and matcher the
+mapping's `[skill_load]` table names when `config.toml` sets `skill_log`; you rarely run it
+by hand. It reads the harness payload on stdin, takes the skill name and session id from
+the table's dotted paths, and appends one line to LOG:
+
+```
+{"harness": "claude", "session": "SESSION", "skill": "ship", "ts": "2026-12-15T10:00:00Z"}
+```
+
+No skill arguments and no tool output are written. It prints nothing on stdout and always
+exits 0: a fault prints `polymorph record-skill-load: skill load not recorded: REASON` on
+stderr and the call goes on. The repo is `--repo` or the nearest ancestor of the working
+directory with an `.agents/` folder; the mapping is looked up the way the adapter does it.
+Format and rules: [SPEC, The skill-load record](SPEC.md#the-skill-load-record).
+
+## `manage scenarios`
+
+```
+polymorph manage scenarios [--repo .] [--harness NAME]
+```
+
+Replays the hook scenarios in `.polymorph/basecamp/scenarios.toml` against the repo's own
+hook scripts, so a rename or a harness update that changes what a guard decides shows up
+before a session does. Each scenario names a script under `.agents/hooks/`, a tool, a
+command or file path, and the expected outcome (`allow`, `ask`, `deny`, `warn`, `remind`).
+`--harness NAME` sets the `GUARD_*` variables from that mapping (default `claude`), so a
+guard that hardens an ask to a deny where `ask = false` can be checked as such. It runs the
+hook scripts; it runs no model and no harness.
+
+```
+$ polymorph manage scenarios
+ok    hook  force push asks: ask
+FAIL  hook  stash drop asks: want ask, got deny (This permanently discards stashed changes ...)
+skip  skill a bare push goes through ship: needs a live harness; not run
+1 passed, 1 failed, 1 not run
+```
+
+Exit 0 when every hook scenario matched, 1 when one did not, 2 when the file is missing or
+invalid. Skill scenarios (`skills`, `query`, `files`, `expected_behavior`) are validated and
+listed as not run. File format: [SPEC, Evaluation scenarios](SPEC.md#evaluation-scenarios).
 
 ## `manage validate`
 

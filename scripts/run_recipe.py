@@ -3,7 +3,7 @@
 
     python3 scripts/run_recipe.py                  # list the recipes
     python3 scripts/run_recipe.py preflight        # what CI runs
-    python3 scripts/run_recipe.py ship-land 12 --allow-base experimental
+    python3 scripts/run_recipe.py ship-ready 12
 
 Reads this repo's justfile, so the recipes cannot drift from it, and runs the
 subset of just that file uses: `set positional-arguments` as the first line;

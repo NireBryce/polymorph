@@ -12,6 +12,7 @@ from .canon import NON_TOOL_EVENTS, Canon, Hook
 from .decisions import Applied, Decision, DecisionError, Mismatch, load_decisions, options_for
 from .mapping import Mapping, load_mapping
 from .reader_claude import read_claude
+from .skill_load import CONFIG_KEY as SKILL_LOG_KEY, check_log_path, recorder_command
 
 ENABLED_FILE = ".polymorph/basecamp/config.toml"
 DECISIONS_FILE_FMT = ".polymorph/basecamp/decisions/{}.toml"
@@ -37,7 +38,7 @@ def _read_config(repo: Path) -> dict:
     if not config_file.is_file():
         return {}
     data = tomllib.loads(config_file.read_text())
-    bad = set(data) - {"enabled", "fail_open"}
+    bad = set(data) - {"enabled", "fail_open", SKILL_LOG_KEY}
     if bad:
         raise ValueError(f"{config_file}: unknown key(s) {sorted(bad)}")
     return data
@@ -50,6 +51,17 @@ def enabled_targets(repo: Path) -> list[str]:
 def fail_open_targets(repo: Path) -> list[str]:
     """Harnesses whose generated adapter commands carry --fail-open: a guard fault lets the call run."""
     return list(_read_config(repo).get("fail_open", []))
+
+
+def skill_log_path(repo: Path) -> str | None:
+    """config.toml's skill_log: the repo-relative file skill loads are appended to (issue #135)."""
+    config = _read_config(repo)
+    if SKILL_LOG_KEY not in config:
+        return None
+    try:
+        return check_log_path(config[SKILL_LOG_KEY])
+    except ValueError as error:
+        raise ValueError(f"{repo / ENABLED_FILE}: {error}") from error
 
 
 def adapter_command(harness: str, script: str, timeout: int | float | None = None,
@@ -167,8 +179,18 @@ def _extra_fields_note(canon: Canon, mapping: Mapping) -> list[str]:
     return [f"{mapping.name}: payload_in maps {', '.join(extra)}, which no hook here reads (not a question)"]
 
 
+def _add_entry(events: dict[str, list[dict]], native: str, matcher: str | None, entry: dict) -> None:
+    groups = events.setdefault(native, [])
+    for group in groups:
+        if group.get("matcher") == matcher:
+            group["hooks"].append(entry)
+            return
+    groups.append({"matcher": matcher, "hooks": [entry]} if matcher else {"hooks": [entry]})
+
+
 def _claude_shape(canon: Canon, mapping: Mapping, existing: dict, wrapped: bool,
-                  decisions: dict[str, Decision], fail_open: bool = False) -> tuple[str, Resolution]:
+                  decisions: dict[str, Decision], fail_open: bool = False,
+                  skill_log: str | None = None) -> tuple[str, Resolution]:
     """wrapped: ZCode shape (hooks.enabled + hooks.events, per-hook enabled); else Claude Code settings shape."""
     resolution = Resolution()
     resolution.notes += _extra_fields_note(canon, mapping)
@@ -206,25 +228,23 @@ def _claude_shape(canon: Canon, mapping: Mapping, existing: dict, wrapped: bool,
             entry["enabled"] = True
         if hook.timeout is not None:
             entry["timeout"] = hook.timeout
-        groups = events.setdefault(native, [])
-        for group in groups:
-            if group.get("matcher") == matcher:
-                group["hooks"].append(entry)
-                break
-        else:
-            group = {"matcher": matcher, "hooks": [entry]} if matcher else {"hooks": [entry]}
-            groups.append(group)
+        _add_entry(events, native, matcher, entry)
+    if skill_log is not None and mapping.skill_load is not None:
+        entry = {"type": "command", "command": recorder_command(mapping.name, skill_log)}
+        if wrapped:
+            entry["enabled"] = True
+        _add_entry(events, mapping.skill_load["event"], mapping.skill_load.get("matcher"), entry)
     doc = dict(existing)
     doc["hooks"] = {"enabled": True, "events": events} if wrapped else events
     return json.dumps(doc, indent=2) + "\n", resolution
 
 
-def _claude_like(canon, mapping, existing, decisions, fail_open=False):
-    return _claude_shape(canon, mapping, existing, True, decisions, fail_open)
+def _claude_like(canon, mapping, existing, decisions, fail_open=False, skill_log=None):
+    return _claude_shape(canon, mapping, existing, True, decisions, fail_open, skill_log)
 
 
-def _claude_settings(canon, mapping, existing, decisions, fail_open=False):
-    return _claude_shape(canon, mapping, existing, False, decisions, fail_open)
+def _claude_settings(canon, mapping, existing, decisions, fail_open=False, skill_log=None):
+    return _claude_shape(canon, mapping, existing, False, decisions, fail_open, skill_log)
 
 
 TEMPLATES = {"claude-like": _claude_like, "claude-settings": _claude_settings}
@@ -255,10 +275,18 @@ def generate_target(repo: Path, canon: Canon, mapping: Mapping,
         existing = json.loads(previous_content)
         if not isinstance(existing, dict):
             raise ValueError(f"{out}: existing config is not a JSON object; refusing to overwrite it")
-    content, resolution = TEMPLATES[mapping.template](canon, mapping, existing, decisions, fail_open)
+    skill_log = skill_log_path(repo)
+    content, resolution = TEMPLATES[mapping.template](canon, mapping, existing, decisions, fail_open, skill_log)
     warnings = []
     if not mapping.verified:
         warnings.append(f"{mapping.name}: mapping has no `verified` field; treat output as unverified")
+    if skill_log is not None and mapping.skill_load is not None and mapping.delivery == "direct":
+        resolution.notes.append(f"{mapping.name}: the skill-load hook runs `python3 -m polymorph record-skill-load`, so "
+                                "polymorph must be importable where this harness runs hooks; the guard hooks "
+                                "of this direct target do not need it")
+    if skill_log is not None and mapping.skill_load is None:
+        warnings.append(f"{mapping.name}: skill loads are not recorded for this harness: its mapping has no "
+                        f"[skill_load] table (no skill-load hook is known), so {SKILL_LOG_KEY} gets nothing from it")
     return TargetResult(
         harness=mapping.name, path=mapping.config_path, content=content,
         drift=(previous_content != content) and not resolution.undecided,

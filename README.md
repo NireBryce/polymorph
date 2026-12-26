@@ -44,7 +44,7 @@ The full list is in [Vocabulary](docs/vocabulary.md).
 | **canonical config** | The harness-neutral form of the repo's hooks and settings, read from the Claude Code layout. |
 | **mapping** | A TOML file (`schema = 1`) describing one harness: config path, tool and event names, capabilities, payload layout, answer format. Data only; nothing in it is executed. |
 | **coverage table** | A per-harness TOML file listing which kinds of repo files (skills, rules, and so on) the harness reads. A kind the repo has and the table lacks is a gap. |
-| **basecamp** | The repo's store of canonical agent files at `.polymorph/basecamp/`. The paths agents expect (`AGENTS.md`, `.agents/skills/`) are symlinks into it. |
+| **basecamp** | The repo's store of canonical agent files at `.polymorph/basecamp/`. The paths agents expect (`AGENTS.md`, `.agents/rules/`) are symlinks into it. Skills stay in `.agents/skills/`. |
 | **loadout** | What polymorph hands a harness: generated hook configs, pointers to basecamp files, the env contract, and the gap report. |
 | **equip** | The verb: `polymorph equip --harness NAME` writes the loadout for one harness. |
 | **gap report** | The part of the loadout naming what the harness will silently ignore even after equipping. |
@@ -178,6 +178,7 @@ Every flag is in the [CLI reference](docs/cli.md).
 | `manage adopt` | Move agent files at rest into the basecamp store and symlink them back. |
 | `manage validate` | Check one mapping file against schema 1. |
 | `manage conformance` | Replay the shipped fixtures through the adapter. |
+| `manage scenarios` | Replay the repo's own hook scenarios against its hook scripts. |
 
 **Equipping a harness that arrives in the repo**
 
@@ -192,6 +193,7 @@ Every flag is in the [CLI reference](docs/cli.md).
 | Command | What it does |
 |---|---|
 | `adapter` | The runtime shim a generated config calls: translates a native hook payload, runs your script, translates the answer back. |
+| `record-skill-load` | The recorder a generated config calls when `skill_log` is set: appends one line for each skill a harness loads. |
 
 **Adding support for a harness**
 
@@ -228,7 +230,7 @@ Where the code lives:
 | `src/polymorph/resources.py` | locate the shipped data directories |
 | `src/polymorph/mappings/`, `fixtures/`, `coverage/`, `data/` | shipped per-harness data, and templates used by `capture` and `probe` |
 | `tests/` | unit tests (`fixture_repo/` is a sample agent config) |
-| `scripts/` | the `ci-wait`, `ship-land`, and reference-generation recipes; `run_recipe.py` runs any recipe without `just`; the checks for faces, one-letter names, and commit trailers |
+| `scripts/` | the `ci-wait` and reference-generation recipes; `run_recipe.py` runs any recipe without `just`; the checks for faces, one-letter names, and commit trailers |
 | `.agents/settings.json`, `.agents/hooks/` | this repo's own Claude Code settings and hooks (a git guard, a session-start summary), for agents working on polymorph; not part of the package |
 | `docs/` | [SPEC](docs/SPEC.md) is the contract; the rest explains it |
 

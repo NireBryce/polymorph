@@ -14,7 +14,7 @@ out; no control flow in mappings. Python 3.11+, stdlib only (`tomllib`, `json`, 
 | conformance | `src/polymorph/conformance.py`, `validate.py`, `src/polymorph/fixtures/**`, `src/polymorph/mappings/**` | `validate_mapping`, `run_fixtures` |
 | inventory | `src/polymorph/inventory.py`, `src/polymorph/coverage/*.toml` | `read_inventory`, `load_coverage`, `gaps` |
 | adopt | `src/polymorph/adopt.py`, `links.py` | `adopt`, `plan`, `apply` |
-| report | `.polymorph/basecamp/skills/report-harness/SKILL.md`, `.github/ISSUE_TEMPLATE/harness-report.yml` | none |
+| report | `.agents/skills/report-harness/SKILL.md`, `.github/ISSUE_TEMPLATE/harness-report.yml` | none |
 
 ## Canonical config (`canon.py`)
 
@@ -37,7 +37,10 @@ Claude reader: matcher regex `Bash`->shell, `Edit|Write|MultiEdit`->edit,
 are reported in `unmapped`, never dropped silently. A script outside `.agents/hooks/`
 (after `realpath`) is refused with an error. The resolved script path is embedded in
 generated command lines, so it may contain only plain path characters; quotes, whitespace,
-`$`, backticks, or other shell metacharacters are refused with an error.
+`$`, backticks, or other shell metacharacters are refused with an error. A command that
+names `${CLAUDE_SKILL_DIR}` is refused with an error that names `$CLAUDE_PROJECT_DIR`:
+Claude Code sets that variable only inside a skill's text and frontmatter, never for a
+settings hook (issue #137). Skill frontmatter (its hooks and `allowed-tools`) is not read.
 
 Events. The canonical events are `session_start`, `pre_tool`, `post_tool`, `stop`, and
 `user_prompt_submit` (Claude's `SessionStart`, `PreToolUse`, `PostToolUse`, `Stop`,
@@ -109,7 +112,7 @@ Required: `schema`, `name`, `config_path`, `format`, `template`, and the tables 
 `[events]`, `[capabilities]` (all five keys), `[payload_in]`, `[payload_out]`; an empty table
 is valid. `generate`, `validate`, and `check` apply the same rule (loading a mapping runs
 `validate_mapping`), so a mapping missing one is refused by all three. Optional: `verified`,
-`delivery`. `context_file` and `skills_dir` were removed: a mapping that sets either is
+`delivery`, `[skill_load]` (see "The skill-load record"). `context_file` and `skills_dir` were removed: a mapping that sets either is
 refused, and what a harness reads (memory files, skills) is said by its coverage table
 ("Inventory and coverage tables").
 
@@ -151,11 +154,12 @@ the adapter, so `validate` rejects any `payload_out.ask` entry on such a mapping
 
 ```
 .polymorph/basecamp/
-  config.toml            # enabled = ["zcode", ...]  (targets to generate); fail_open = [...] (optional: targets whose adapter commands carry --fail-open)
+  config.toml            # enabled = ["zcode", ...]  (targets to generate); fail_open = [...] (optional: targets whose adapter commands carry --fail-open); skill_log = "PATH" (optional: see "The skill-load record")
   mappings/NAME.toml     # repo-local mapping; overrides a built-in of the same name, with a warning
   coverage/NAME.toml     # what one harness honours of the discover-and-report kinds; overrides built-in, with a warning
   decisions/NAME.toml    # answers to generation-time mismatches; see "Decisions"
   hook-reads.toml        # fields a hook script reads beyond its tool classes' defaults; see "Decisions"
+  scenarios.toml         # hook and skill evaluation scenarios; see "Evaluation scenarios"
   loadout.toml           # equip's provenance manifest: per issued artifact its sha256, source, and the mapping-path + mapping-hash it was generated from; per made symlink its target
   generated/NAME/        # generated shims and plugin files (planned)
 ```
@@ -190,13 +194,15 @@ memory file; a real second copy stays `unlinked-copy`, and a symlink to anything
 a gap. Owner: `inventory.py`.
 
 `adopt` converts a repo at rest into store-and-symlink form: it moves `AGENTS.md`,
-`CLAUDE.md`, `.agents/skills/`, `.claude/rules/`, and `.agents/rules/` into the basecamp
+`CLAUDE.md`, `.claude/rules/`, and `.agents/rules/` into the basecamp
 store and replaces each original path with a relative symlink into it. It refuses a path
 that is already a symlink (reporting where it points), a path with uncommitted changes or ignored by git
 (`git status --porcelain --ignored`; a directory that is not a git worktree refuses everything), and
 a store copy that already exists beside the file at rest. A second run is a no-op.
-Hook scripts and `.agents/settings.json` are never moved: they stay where the harness
-reads them. adopt never edits a file through a symlink -- the store copy is the only one
+Hook scripts, `.agents/settings.json`, and `.agents/skills/` are never moved: they stay
+where the harness reads them. Which skills a repo has is up to the repo, or to a tool that
+keeps them, such as [helen](https://github.com/NireBryce/helen), which links each skill
+from `.agents/skills/` into its own directory. adopt never edits a file through a symlink -- the store copy is the only one
 written -- and writes nothing outside the repository. Owner: `adopt.py`.
 
 Links (`links.py`, issue #39). `equip` (for its harness) and `adopt` (for every harness with a
@@ -231,6 +237,85 @@ Emit-only: the key is referenced by path and its contents are never read, printe
 moved; no file is written; there is no daemon. A missing harness section that a mapping
 backs is valid but emits no markers. Owner: `env.py`.
 
+## Evaluation scenarios
+
+`.polymorph/basecamp/scenarios.toml` (schema 1, closed-world: an unknown key is an error)
+lists what a repository's hooks should decide and which prompts should load which skill
+(issue #136). It is data, validated and never executed.
+
+```toml
+schema = 1
+
+[[hook]]
+name = "force push asks"                          # unique among hook scenarios
+script = ".agents/hooks/git-guard-pretooluse.sh"  # must resolve to a file under .agents/hooks/
+event = "pre_tool"                                # canonical event; default pre_tool
+tool = "Bash"                                     # canonical tool name (optional)
+command = "git push --force origin feat/x"        # tool_input.command (optional)
+file_path = "src/app.py"                          # tool_input.file_path (optional)
+cwd = "."                                         # repo-relative; default the repo root
+expect = "ask"                                    # allow | ask | deny | warn | remind
+
+[[skill]]
+name = "a bare push goes through ship"
+skills = ["ship"]
+query = "push"
+files = ["README.md"]                             # optional
+expected_behavior = ["loads the ship skill"]
+```
+
+`polymorph manage scenarios [--repo .] [--harness NAME]` runs each hook scenario offline:
+it hands the script the canonical payload (`session_id`, `cwd`, `hook_event_name`,
+`tool_name`, `tool_input`) on stdin, with the `GUARD_*` variables of the harness's mapping
+(default `claude`, looked up as the adapter does) and `CLAUDE_PROJECT_DIR` set to the repo.
+The outcome is the canonical answer's kind: exit 2 is `deny`; a JSON answer is classified as
+the adapter does (`permissionDecision`, `decision: "block"`, `additionalContext` -> `warn`,
+`systemMessage` -> `remind`); no output, or an explicit allow, is `allow`. A missing
+script, another exit code, a 60 second timeout, or stdout that is not a JSON object is
+`error`, which matches no expectation. It prints one line per scenario (`ok`, `FAIL` with
+the wanted and observed outcome and the reason, or `skip` for a skill scenario) and a
+summary, and exits 0 when every hook scenario matched, 1 when one did not, 2 on an invalid
+or missing file. It runs the repository's hook scripts, which `check` never does, and no
+model or harness. Skill scenarios need a live harness and are listed as not run: no runner
+for them is built, because it would spend the user's money. Owner: `scenarios.py`.
+
+## The skill-load record
+
+A repository that ships skills can ask every harness it generates for to append one line
+per skill load to a file, so one reader of one format counts which skills fire (issue
+#135). `config.toml` names the file:
+
+```toml
+skill_log = ".polymorph/skill-loads.jsonl"   # repo-relative, plain path characters only
+```
+
+A mapping says where that harness signals a load, in an optional `[skill_load]` table of
+data only:
+
+```toml
+[skill_load]
+event = "PostToolUse"        # native event the recorder hook is registered on (required)
+matcher = "Skill"            # native tool matcher (optional)
+skill = "tool_input.skill"   # dotted path to the skill name in the payload (required)
+session = "session_id"       # dotted path to the session id (optional)
+```
+
+With `skill_log` set, `generate` adds one hook entry on `event`/`matcher` that runs
+`python3 -m polymorph record-skill-load --harness NAME -- "$CLAUDE_PROJECT_DIR/<skill_log>"`,
+beside the guard hooks; for a target whose mapping has no `[skill_load]` it prints a
+`warning:` that skill loads are not recorded there and writes no entry; `check` reports the
+same target as `skill-load-unrecorded`. The recorder
+appends `{"harness", "session", "skill", "ts"}` (`session` null when absent, `skill` cut at
+200 characters, `ts` UTC to the second) and nothing else: no skill arguments and no tool
+output. It never blocks: every fault (usage error, no mapping, no table, a payload with no
+skill name) is one stderr line and exit 0. The recorder needs `python3 -m polymorph`
+importable where the harness runs hooks, which a `delivery = "direct"` target otherwise
+does not; where it is not, the hook fails, the call goes on, and nothing is recorded.
+`generate` prints a `note:` saying so for each direct target it writes a recorder into.
+Only the `claude` mapping has a `[skill_load]`
+table; for `zcode` and `gemini` a skill-load signal has not been observed. Owner:
+`skill_load.py`.
+
 ## Trust
 
 Hook scripts must resolve under `<repo>/.agents/hooks/`. A mapping's `config_path` must
@@ -244,7 +329,9 @@ mappings from outside the repo's `.polymorph/basecamp/mappings/` or the built-in
 ```
 polymorph manage generate [--repo .] [--harness NAME ...] [--check] [--mappings DIR] [--trust-dir DIR ...]   # --check: exit 1 on drift
 polymorph adapter --harness NAME [--mappings DIR] [--trust-dir DIR ...] [--fail-open] -- SCRIPT
+polymorph record-skill-load --harness NAME [--repo DIR] -- LOG   # a generated hook runs it: appends one skill-load line; always exit 0
 polymorph manage validate FILE.toml
+polymorph manage scenarios [--repo .] [--harness NAME]   # replays hook scenarios against the repo's hook scripts; skill scenarios listed, not run
 polymorph manage conformance [--harness NAME]
 polymorph manage check [--repo .] [--harness NAME ...] [--format text|json|sarif] [--strict]
 polymorph equip --harness NAME [--repo .] [--dry-run] [--gitignore] [--no-links]
@@ -395,6 +482,7 @@ Finding: `{severity: error|warning|note, code, target|null, message, file|null}`
 | `direct-ask-unenforceable` | warning | a `delivery = "direct"` mapping sets `ask = false`: the hook runs bare, no adapter sets `GUARD_ASK_ENFORCED`, and the hardening claim is unobservable by the hook (#34) |
 | `direct-json-answers-ignored` | warning | a `delivery = "direct"` mapping sets `json_answers = false`: the harness ignores a hook's JSON deny or ask, so a guard answering JSON fails open there and only exit 2 blocks |
 | `hook-reads-invalid` | error | `hook-reads.toml` fails validation, or names a script no registered hook uses |
+| `skill-load-unrecorded` | warning | `skill_log` is set in `config.toml` and the target's mapping has no `[skill_load]` table: its skill loads are not recorded (#135) |
 | `fail-open-enabled` | warning | a target is listed under `fail_open` in `config.toml`: a guard fault lets the call proceed |
 | `exit2-unhonoured` | warning | an adapter mapping's `payload_out.deny`/`.ask` route renders as exit 2 while `exit_2_blocks` is false: the route relies on the one code the mapping itself says does not block (#49) |
 | `hook-outside-hooks-dir` | error | hook command is not a bare script resolving under `.agents/hooks/` |

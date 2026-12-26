@@ -4,10 +4,10 @@
 > memory of the last one. `README.md` is the human entry point.
 >
 > This file is canonical; `CLAUDE.md` is a symlink to it. Both resolve into
-> the basecamp store: this file lives at `.polymorph/basecamp/AGENTS.md`, and
-> skills are plain markdown at `.polymorph/basecamp/skills/<name>/SKILL.md`
-> (`.agents/skills` is a symlink into the store, which Claude Code reads
-> through the `.claude/skills` symlink); any agent can read them as files.
+> the basecamp store: this file lives at `.polymorph/basecamp/AGENTS.md`.
+> Skills are plain markdown at `.agents/skills/<name>/SKILL.md`, which Claude
+> Code reads through the `.claude/skills` symlink; any agent can read them as
+> files.
 
 ## What this is
 
@@ -84,7 +84,7 @@ loadout manager (its role), onboarding run, gap report — is fixed in
   (`clean=True` in `tests/test_discover.py`'s `run_cli`), or it passes here
   and fails on a CI runner (`wiki/agents-lessons-learned.md`).
 - **Read the exit status before the first step that goes outward** (merge,
-  push, delete): `just ci-wait`, then `just ship-land`. A reported cause is
+  push, delete): `just ship-ready`, then `just ship-land`. A reported cause is
   a hypothesis until a test fails for that reason.
 - **A check is shown to fail before it is trusted**, and the lesson goes in
   `wiki/agents-lessons-learned.md` when it surprised you (skill
@@ -98,15 +98,18 @@ just test            # the unit tests: PYTHONPATH=src python3 -m unittest discov
 just check           # nix flake check: builds the package and runs the tests in the sandbox
 just docs            # skills listed, links resolve, every CLI subcommand documented, banner, no home paths, YAML values YAML can parse
 just lint            # byte-compile, stdlib-only imports, no committed build output, no kaomoji or text faces, no new one-letter names
-just guards-test     # the agent hook fixtures (.agents/hooks, .githooks): bash, jq and git against throwaway repos; about a minute, so not in `just test`
+just guards-test     # the agent hook fixtures (.agents/hooks, .githooks): bash, jq and git against throwaway repos, plus this repo's scenarios.toml; about a minute, so not in `just test`
 just short-names [list PATH | update]   # where the one-letter names are; `update` rewrites the shrink-only baseline after you clean one
 just self-check      # dogfood: shipped mappings validate, fixtures pass, this repo's own agent layout has no coverage gaps
+just scenarios       # replay .polymorph/basecamp/scenarios.toml's hook scenarios against this repo's guard (needs jq); preflight runs them inside guards-test
 just agent-log ARGS  # the agent log: add, read, archive, prune, flag, resolve (style guide: backchannel's `style-guide.md`); `just agent-log-check` re-runs its rules over the committed archive; `just vendor-backchannel` refreshes the copy after `nix flake update backchannel`
-just preflight       # test + guards-test + docs + lint + check + self-check + agent-log-check: what CI runs
+just helen ARGS      # the skills shared through helen: `sync --update` fetches newer ones (network); `just helen-check` fails when a copy was edited
+just preflight       # test + guards-test + docs + lint + check + self-check + agent-log-check + helen-check: what CI runs
 just reference       # rewrite docs/usage.md and man/polymorph.1 from the argparse parser (just reference-check: fail if stale)
 just install-hooks   # point git at .githooks (pre-commit runs docs and lint; commit-msg fixes the Claude trailer and refuses faces); the SessionStart hook does this when it is unset
 just ci-wait [PR|BRANCH]   # wait for CI on the head commit: prints `sha7 status conclusion` and mergeStateStatus; exit 0 only if the PR head is the branch's tip on origin (or --expect-sha), success, and CLEAN (--timeout, default 900s)
-just ship-land PR    # merge pinned to the head, sync the base branch --ff-only, delete branch and worktree; refuses unless ci-wait would pass; closes the issues the PR body names with Closes/Fixes/Resolves #N
+just ship-ready PR   # wait for CI, check that a PR can land on experimental (green, CLEAN, comments read), and print the ship-land command; changes nothing
+just ship-land PR --head SHA   # after a yes: check again, merge pinned to that head, sync the base branch --ff-only, delete branch and worktree; closes the issues the PR body names with Closes/Fixes/Resolves #N
 python3 scripts/run_recipe.py [RECIPE ...]   # without just: lists or runs justfile recipes (same file, same order); `preflight` is what CI runs
 ```
 
@@ -129,6 +132,8 @@ exit status separately, or use `set -o pipefail`.
 | `conformance.py` | replay `src/polymorph/fixtures/<harness>/*.json` through a mapping |
 | `decisions.py` | `.polymorph/basecamp/decisions/NAME.toml`: validate, `Mismatch`/`Decision`, the question format |
 | `check.py` | static analysis of a repo's agent config (`polymorph manage check`); runs nothing |
+| `scenarios.py` | `polymorph manage scenarios`: replays `.polymorph/basecamp/scenarios.toml`'s hook scenarios against the repo's hook scripts; skill scenarios listed, not run |
+| `skill_load.py` | the skill-load record: `skill_log` in `config.toml`, a mapping's `[skill_load]`, and `polymorph record-skill-load` |
 | `capture.py`, `capture_drivers.py`, `data/` | `polymorph capture`: scratch dir, fixed steps, confirmation, report; shipped drivers (`opencode`, `claude`, `zcode`) and the plugin template |
 | `probe.py`, `data/probe-guard-hook.py` | `polymorph discover probe`: drives one marker command per decision route through a driver-capable harness; the guard (token-scoped, decode file) and the interpreter fill `[capabilities]` with how each flag was observed; adapters in `ADAPTERS` (zcode only) |
 | `kinds.py` | `KINDS`: the one list of kinds (settings, hooks, skills, rules, memory, the `.claude` directory), each with its treatment (`transliterate`, `link`, `report`) and its source paths; `inventory`, `adopt`, `reader_claude`, and `equip` read paths from it |
@@ -136,14 +141,15 @@ exit status separately, or use `set -o pipefail`.
 | `discover.py` | log a live harness's payloads (redacted by default) and draft a mapping |
 | `src/polymorph/mappings/NAME.toml` | built-in per-harness mappings |
 | `src/polymorph/fixtures/NAME/*.json` | one payload/answer fixture per mapping per case |
-| `scripts/` | `ci_wait.py`, `ship_land.py`: the `just ci-wait` / `just ship-land` recipes, tested with a fake `gh` and `git` on PATH (`tests/stubtools.py`); `gen_reference.py`: writes `docs/usage.md` and `man/polymorph.1` from the argparse parser (`just reference`); `self_check.py`: `just self-check`; `run_recipe.py`: runs justfile recipes where `just` is not installed (refuses syntax beyond the subset the justfile uses, so recipe logic lives here) |
+| `scripts/` | `ci_wait.py`: the `just ci-wait` recipe, which skill `promote-to-main` uses, tested with a fake `gh` and `git` on PATH (`tests/stubtools.py`); `gen_reference.py`: writes `docs/usage.md` and `man/polymorph.1` from the argparse parser (`just reference`); `self_check.py`: `just self-check`; `run_recipe.py`: runs justfile recipes where `just` is not installed (refuses syntax beyond the subset the justfile uses, so recipe logic lives here) |
 | `vendor/backchannel/` | the agent log (`just agent-log`, `just agent-log-check`), copied from the NireBryce/backchannel commit `flake.lock` pins by `scripts/vendor_backchannel.py` (`just vendor-backchannel`); `checks.backchannel-vendored` in `flake.nix` fails when the copy drifts; its README lists every file here that references the log; this repo's conventions for it are in `.agent-log.toml` |
 | `scripts/` (checks) | `no_faces.py` (kaomoji and text faces in files, commit messages, PR bodies), `short_names.py` and `short-names-baseline.json` (one-letter names; the baseline only shrinks), `check_trailers.py` (CI: the Claude trailer on a PR's commits); ported from NireBryce/nixos-configs |
 | `tests/` | `test_*.py` unit tests, `fixture_repo/` a sample agent config, `docs.py` the doc checks, `hooks/test_guards.py` the hook fixtures (`just guards-test`; not under `just test`) |
 | `docs/` | `SPEC.md` (contract), `cli.md`, notes on observed harnesses |
 | `wiki/` | `agents-lessons-learned.md` (mistakes, one line each, with its Home), `patterns.md` (how the repo is developed with agents), `code-style.md`, `risk-and-impact.md` (the 1-10 scale every PR body and change-proposing issue ends with), `behavior-NAME.md` (what a harness reads and how its hooks behave, gathered before its modules are written), and `agent-log/BRANCH.log` (the committed archive of the agent log, written by `just agent-log archive`) |
-| `.github/` | CI (`check.yml` runs `just preflight`), PR and issue templates |
-| `.agents/settings.json`, `.agents/hooks/` | this repo's own Claude Code settings (`.claude/settings.json` links to it): the trailer, `skillOverrides` turning off Claude Code's built-in `ship-local` so the repo's `ship` is listed, and two hooks: `session-start.sh` (branch, worktree, dirty count; sets `core.hooksPath`) and `git-guard-pretooluse.sh` (denies a destructive git command on a dirty tree, asks on force push, `branch -D`, `stash drop`, and the like). Both ported from NireBryce/nixos-configs; fixes go upstream too |
+| `.helen/` | what is shared with other repos: `config.toml` lists the skills, and has a table each for `actions`, `templates`, and `hooks`; `skills/extensions/` holds what is true only here |
+| `.github/` | CI (`check.yml` runs `just preflight`), the weekly `flake.lock` PR (`update-flake-lock.yml`), PR and issue templates. helen writes the updater, the PR template, `bug_report.yml`, and `config.yml`; `harness-report.yml` is this repo's own |
+| `.agents/settings.json`, `.agents/hooks/` | this repo's own Claude Code settings (`.claude/settings.json` links to it): the trailer, `skillOverrides` turning off Claude Code's built-in `ship-local` so the repo's `ship` is listed, and two hooks: `session-start.sh` (branch, worktree, dirty count; sets `core.hooksPath`) and `git-guard-pretooluse.sh` (denies a destructive git command on a dirty tree, asks on force push, `branch -D`, `stash drop`, and the like). The first is ported from NireBryce/nixos-configs, and fixes go there too. helen writes the second and its helpers `heredoc_data.py` and `shell_vars.py`, so a fix goes to helen |
 | `.githooks/` | pre-commit (docs, lint, faces, one-letter names) and commit-msg (Claude trailer, faces); `just install-hooks` or the SessionStart hook wires them |
 
 ## Skills
@@ -168,6 +174,15 @@ exit status separately, or use `set -o pipefail`.
 | `note-a-pattern` | proposing a development pattern for the wiki when you notice one |
 | `boyscouting` | small, local fixes in a file you are already changing, in the same commit |
 | `handoff` | ending a session with a PR whose body is the handoff note |
+
+`use-a-worktree`, `propose-issue`, `boyscouting`, `investigate-bug`, `handoff`, `docs-sync`, and `ship` are links to copies of
+[helen](https://github.com/NireBryce/helen)'s skills in `.helen/skills/remote/`. Do not edit
+a copy: `just helen-check` fails on it. Put what is true only here in
+`.helen/skills/extensions/<name>.md`, which the skill's first step reads.
+
+helen also writes the files that `.helen/*-lock.json` list. `just helen-check` fails on an
+edit to one. Change `.helen/config.toml`, run `just helen <table> compare`, and then `just
+helen <table> sync`, where `<table>` is `actions`, `templates`, or `hooks`.
 
 ## Before calling it done
 

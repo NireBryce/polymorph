@@ -39,7 +39,7 @@ Observed: the session's skill list resolves `.agents/skills/` — itself a symli
 `.polymorph/basecamp/skills/` — and a skill that was created in the store mid-session
 loaded through the chain when invoked. Derived: the zcode coverage table's
 `skills = ".agents/skills"` holds through a basecamp-store symlink layout, which is the
-deployment shape `adopt` produces.
+deployment shape `adopt` produced until 2026-12-24, when it stopped moving skills.
 
 ## The env contract, live
 

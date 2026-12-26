@@ -8,6 +8,37 @@ changed and, from the first release that has users, how it breaks them.
 Changes since 0.0.1.dev0, including fixes from a review of it. Several break existing
 use; each entry that does says what breaks.
 
+- **`ship-land` runs helen's script (breaking, for work on this repo):** `just
+  ship-ready` is new, checks a PR, and prints the `ship-land` command. `ship-land` now
+  needs `--head SHA`, stops for comments that were not read, and takes its base from
+  `.helen/config.toml`. Breaks: `--allow-base` is gone; pass `--base BRANCH` for a stacked
+  PR. `scripts/ship_land.py` is removed.
+
+- **`manage adopt` leaves `.agents/skills/` in place (breaking):** it moves only memory
+  files and rules into the store. Which skills a repo has now belongs to the repo or to a
+  tool that keeps them, such as helen, whose links a move would break. Breaks: a script
+  that expects `adopt` to create `.polymorph/basecamp/skills/`. A repo whose skills were
+  moved before keeps working; `docs/cli.md`, `manage adopt`, says how to move them back.
+
+- **`check` warns `skill-load-unrecorded`** for a target whose mapping has no
+  `[skill_load]` while `skill_log` is set. Breaks: `check --strict` fails for such a
+  target (today `zcode` and `gemini`). `generate` adds a `note:` that a `direct` target's
+  skill-load hook needs `python3 -m polymorph`, and `equip` now prints the `warning:` and
+  `note:` lines `generate` gives for its target, which it used to drop (#135 follow-up).
+
+- **`polymorph manage scenarios`:** replays the hook scenarios in
+  `.polymorph/basecamp/scenarios.toml` (script, tool, command or file path, expected
+  `allow`/`ask`/`deny`/`warn`/`remind`) against the repo's hook scripts, with a harness's
+  `GUARD_*` variables; one line per scenario, exit 1 on a mismatch. Skill scenarios are
+  validated and listed as not run (#136).
+- **The skill-load record:** `skill_log = "PATH"` in `.polymorph/basecamp/config.toml`
+  makes `manage generate` add a hook that appends one `{harness, session, skill, ts}` line
+  per skill load, through the new `polymorph record-skill-load`, for every target whose
+  mapping has the new optional `[skill_load]` table (only `claude` today); other targets
+  get a warning. Without `skill_log`, output does not change (#135).
+- **`${CLAUDE_SKILL_DIR}` in a settings hook** is refused with a message that names
+  `$CLAUDE_PROJECT_DIR`, instead of as a script outside `.agents/hooks/` (#137).
+
 - **`equip --kinds A,B`:** equip only some kinds. The hook config is written only when
   `settings` or `hooks` is named; links and gaps cover only the kinds named. Without the
   flag, `equip` does what it did.

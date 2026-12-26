@@ -25,6 +25,6 @@ jobs:
       - name: Co-Authored-By trailers on this PR's commits
         if: github.event_name == 'pull_request'
         run: python3 scripts/check_trailers.py HEAD^1..HEAD^2
-      - uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702 # v31.11.2
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
       - name: just preflight
         run: nix shell nixpkgs#just nixpkgs#python3 --command just preflight

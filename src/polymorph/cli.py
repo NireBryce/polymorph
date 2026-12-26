@@ -35,6 +35,10 @@ def _parser() -> argparse.ArgumentParser:
     conformance_parser = manage_subparsers.add_parser("conformance", help="run fixtures against mappings")
     conformance_parser.add_argument("--harness", default=None, help="replay only this harness's fixtures (default: all)")
 
+    scenarios_parser = manage_subparsers.add_parser("scenarios", help="replay the hook scenarios in .polymorph/basecamp/scenarios.toml against the repo's hook scripts (runs them; no model, no harness)")
+    scenarios_parser.add_argument("--repo", default=".", help="repository root (default .)")
+    scenarios_parser.add_argument("--harness", default="claude", help="harness whose mapping sets the GUARD_* variables the hooks see (default claude)")
+
     adopt_parser = manage_subparsers.add_parser("adopt", help="move agent files at rest into the basecamp store and symlink them back")
     adopt_parser.add_argument("--repo", default=".", help="repository root (default .)")
     adopt_parser.add_argument("--dry-run", action="store_true", help="report what would move and link; write nothing")
@@ -59,10 +63,15 @@ def _parser() -> argparse.ArgumentParser:
     adapter_parser.add_argument("--trust-dir", action="append", default=[], help="additional directory mappings may be loaded from; repeatable")
     adapter_parser.add_argument("--repo", default=None, help="repository root (default: the nearest directory above the working directory with .agents/)")
     adapter_parser.add_argument("--timeout", type=float, default=None,
-                   help="seconds before the hook is killed (default 60); a killed hook is NOT checked, never a deny")
+                   help="seconds before the hook is killed (default 60); a killed hook blocks the call, unless --fail-open")
     adapter_parser.add_argument("--fail-open", action="store_true",
                    help="on an adapter or hook fault, let the call run with a NOT-checked message (default: block it)")
     adapter_parser.add_argument("script", nargs="+", help="after `--`: hook script (and args)")
+
+    record_parser = sub.add_parser("record-skill-load", help="append one skill-load line to a log (a generated hook runs it; always exits 0)")
+    record_parser.add_argument("--harness", required=True, help="harness whose mapping's [skill_load] says where the skill name is")
+    record_parser.add_argument("--repo", default=None, help="repository root (default: the nearest directory above the working directory with .agents/)")
+    record_parser.add_argument("log", help="after `--`: the JSONL file to append to")
 
     inventory_parser = sub.add_parser("inventory", help="the repo's discover-and-report surface and each harness's gaps")
     inventory_parser.add_argument("--repo", default=".", help="repository root (default .)")
@@ -323,6 +332,10 @@ def _cmd_equip(args) -> int:
         print(f"[{result.harness}] NOT WRITTEN {path}: {result.undecided} undecided (polymorph manage generate prints the questions)")
     if not args.dry_run and (result.written or result.unchanged):
         print(f"[{result.harness}] warning: {_RUNNING_SESSIONS_WARNING}")
+    for warning in result.warnings:
+        print(f"[{result.harness}] warning: {warning}")
+    for note in result.notes:
+        print(f"[{result.harness}] note: {note}")
     link_verb = "would link" if result.dry_run else "linked"
     for link in result.linked:
         print(f"[{result.harness}] {link_verb} {link.path} -> {link.target}")
@@ -395,6 +408,14 @@ def _cmd_validate(args) -> int:
     return 0
 
 
+def _cmd_scenarios(args) -> int:
+    from .scenarios import run_scenarios
+
+    lines, code = run_scenarios(args.repo, args.harness)
+    print("\n".join(lines))
+    return code
+
+
 def _cmd_conformance(args) -> int:
     from .conformance import run_fixtures
 
@@ -413,6 +434,11 @@ def main(argv: list[str] | None = None) -> int:
         from .adapter import run_adapter
 
         return int(run_adapter(argv[1:]) or 0)
+    if argv[:1] == ["record-skill-load"]:
+        # parsed by the recorder itself: a usage error must not block the harness
+        from .skill_load import run as record_skill_load
+
+        return record_skill_load(argv[1:])
     try:
         args = _parser().parse_args(argv)
     except SystemExit as e:
@@ -422,7 +448,8 @@ def main(argv: list[str] | None = None) -> int:
         raise
     if args.cmd == "manage":
         handler = {"generate": _cmd_generate, "check": _cmd_check, "validate": _cmd_validate,
-                   "conformance": _cmd_conformance, "adopt": _cmd_adopt}[args.mcmd]
+                   "conformance": _cmd_conformance, "adopt": _cmd_adopt,
+                   "scenarios": _cmd_scenarios}[args.mcmd]
     else:
         handler = {
             "adapter": _cmd_adapter, "discover": _cmd_discover, "capture": _cmd_capture,

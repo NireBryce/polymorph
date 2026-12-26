@@ -42,40 +42,40 @@ class ReaderTests(Base):
         self.assertEqual(classify_matcher(None), ())
 
     def test_real_shape(self):
-        c = read_claude(self.repo)
-        ev = [(h.event, h.classes, h.script) for h in c.hooks]
+        canon = read_claude(self.repo)
+        ev = [(hook.event, hook.classes, hook.script) for hook in canon.hooks]
         self.assertIn(("session_start", (), ".agents/hooks/session-start.sh"), ev)
         self.assertIn(("pre_tool", ("shell",), ".agents/hooks/secrets-guard-pretooluse.sh"), ev)
         self.assertIn(("post_tool", ("edit",), ".agents/hooks/edit-check-posttooluse.sh"), ev)
-        self.assertEqual(c.hooks[0].timeout, 60)
+        self.assertEqual(canon.hooks[0].timeout, 60)
 
     def test_unmapped_reported(self):
-        u = " ".join(read_claude(self.repo).unmapped)
+        unmapped_text = " ".join(read_claude(self.repo).unmapped)
         for key in ("attribution", "permissions.allow", "permissions.deny", "hooks.Notification"):
-            self.assertIn(key, u)
+            self.assertIn(key, unmapped_text)
 
     def test_script_outside_hooks_refused(self):
-        p = self.repo / ".agents/settings.json"
-        d = json.loads(p.read_text())
-        d["hooks"]["SessionStart"][0]["hooks"][0]["command"] = "/bin/sh"
-        p.write_text(json.dumps(d))
+        settings_path = self.repo / ".agents/settings.json"
+        settings = json.loads(settings_path.read_text())
+        settings["hooks"]["SessionStart"][0]["hooks"][0]["command"] = "/bin/sh"
+        settings_path.write_text(json.dumps(settings))
         with self.assertRaises(ReaderError):
             read_claude(self.repo)
 
     def test_timeout_stored_unchanged_and_strings_refused(self):
         # a fractional timeout was silently truncated (2.5 -> 2) and a numeric
         # string silently coerced ("30" -> 30); the value must round-trip or fail visibly
-        p = self.repo / ".agents/settings.json"
-        d = json.loads(p.read_text())
-        d["hooks"]["SessionStart"][0]["hooks"][0]["timeout"] = 2.5
-        p.write_text(json.dumps(d))
+        settings_path = self.repo / ".agents/settings.json"
+        settings = json.loads(settings_path.read_text())
+        settings["hooks"]["SessionStart"][0]["hooks"][0]["timeout"] = 2.5
+        settings_path.write_text(json.dumps(settings))
         self.assertEqual(read_claude(self.repo).hooks[0].timeout, 2.5)
-        d["hooks"]["SessionStart"][0]["hooks"][0]["timeout"] = 60.0
-        p.write_text(json.dumps(d))
+        settings["hooks"]["SessionStart"][0]["hooks"][0]["timeout"] = 60.0
+        settings_path.write_text(json.dumps(settings))
         self.assertEqual(read_claude(self.repo).hooks[0].timeout, 60.0)
         for bad in ("30", "0.5", True, 0, -3):
-            d["hooks"]["SessionStart"][0]["hooks"][0]["timeout"] = bad
-            p.write_text(json.dumps(d))
+            settings["hooks"]["SessionStart"][0]["hooks"][0]["timeout"] = bad
+            settings_path.write_text(json.dumps(settings))
             with self.subTest(bad=bad):
                 with self.assertRaises(ReaderError) as ctx:
                     read_claude(self.repo)
@@ -85,26 +85,42 @@ class ReaderTests(Base):
 
     def test_symlink_escape_refused(self):
         os.symlink("/bin/sh", self.repo / ".agents/hooks/evil.sh")
-        p = self.repo / ".agents/settings.json"
-        d = json.loads(p.read_text())
-        d["hooks"]["SessionStart"][0]["hooks"][0]["command"] = "$CLAUDE_PROJECT_DIR/.agents/hooks/evil.sh"
-        p.write_text(json.dumps(d))
+        settings_path = self.repo / ".agents/settings.json"
+        settings = json.loads(settings_path.read_text())
+        settings["hooks"]["SessionStart"][0]["hooks"][0]["command"] = "$CLAUDE_PROJECT_DIR/.agents/hooks/evil.sh"
+        settings_path.write_text(json.dumps(settings))
         with self.assertRaises(ReaderError):
             read_claude(self.repo)
 
     def test_command_with_args_refused(self):
-        p = self.repo / ".agents/settings.json"
-        d = json.loads(p.read_text())
-        d["hooks"]["SessionStart"][0]["hooks"][0]["command"] = "sh -c 'x'"
-        p.write_text(json.dumps(d))
+        settings_path = self.repo / ".agents/settings.json"
+        settings = json.loads(settings_path.read_text())
+        settings["hooks"]["SessionStart"][0]["hooks"][0]["command"] = "sh -c 'x'"
+        settings_path.write_text(json.dumps(settings))
         with self.assertRaises(ReaderError):
             read_claude(self.repo)
+
+    def test_skill_dir_variable_refused_with_its_scope(self):
+        # ${CLAUDE_SKILL_DIR} is substituted only in skill content and skill frontmatter
+        # (issue #137); a settings hook that names it gets the generic "outside" or
+        # "metacharacters" refusal unless the reader says which variable belongs there
+        settings_path = self.repo / ".agents/settings.json"
+        settings = json.loads(settings_path.read_text())
+        for command in ('"${CLAUDE_SKILL_DIR}/scripts/render.sh"',
+                        '"$CLAUDE_SKILL_DIR/scripts/render.sh"'):
+            settings["hooks"]["SessionStart"][0]["hooks"][0]["command"] = command
+            settings_path.write_text(json.dumps(settings))
+            with self.subTest(command=command):
+                with self.assertRaises(ReaderError) as ctx:
+                    read_claude(self.repo)
+                self.assertIn("CLAUDE_SKILL_DIR", str(ctx.exception))
+                self.assertIn("$CLAUDE_PROJECT_DIR", str(ctx.exception))
 
     def test_script_name_metacharacters_refused(self):
         # each command parses to a single shlex token, so the bare-script rule
         # alone would pass it; the characters reach generated command lines
-        p = self.repo / ".agents/settings.json"
-        d = json.loads(p.read_text())
+        settings_path = self.repo / ".agents/settings.json"
+        settings = json.loads(settings_path.read_text())
         for bad in (
             '"$CLAUDE_PROJECT_DIR/.agents/hooks/x\\"; id; : \\""',
             '"$CLAUDE_PROJECT_DIR/.agents/hooks/$(touch${IFS}/tmp/pwned).sh"',
@@ -112,17 +128,17 @@ class ReaderTests(Base):
             '".agents/hooks/my hook.sh"',
             '".agents/hooks/$HOME/x.sh"',
         ):
-            d["hooks"]["SessionStart"][0]["hooks"][0]["command"] = bad
-            p.write_text(json.dumps(d))
+            settings["hooks"]["SessionStart"][0]["hooks"][0]["command"] = bad
+            settings_path.write_text(json.dumps(settings))
             with self.assertRaises(ReaderError, msg=bad):
                 read_claude(self.repo)
 
 
 class MappingTests(Base):
     def test_loads_repo_mapping(self):
-        m = load_mapping("zcode", self.repo)
-        self.assertEqual(m.tools["edit"], ("Edit", "Write", "MultiEdit"))
-        self.assertEqual(m.tools["shell"], ("Bash",))
+        mapping = load_mapping("zcode", self.repo)
+        self.assertEqual(mapping.tools["edit"], ("Edit", "Write", "MultiEdit"))
+        self.assertEqual(mapping.tools["shell"], ("Bash",))
 
     def test_unknown_key_rejected(self):
         with self.assertRaises(MappingError):
@@ -146,7 +162,7 @@ class MappingTests(Base):
                 with self.assertRaisesRegex(MappingError, f"{key}.*coverage table"):
                     mapping.parse_mapping({**base, key: value}, "x")
                 errors = validate({**base, key: value})
-                self.assertTrue(any(key in e and "coverage table" in e for e in errors), errors)
+                self.assertTrue(any(key in error and "coverage table" in error for error in errors), errors)
 
     def test_schema_checked(self):
         with self.assertRaises(MappingError):
@@ -156,7 +172,7 @@ class MappingTests(Base):
         (self.nobuiltin / "zcode.toml").write_text((self.repo / ".polymorph/basecamp/mappings/zcode.toml").read_text())
         msgs = []
         load_mapping("zcode", self.repo, warn=msgs.append)
-        self.assertTrue(any("overrides" in m for m in msgs))
+        self.assertTrue(any("overrides" in message for message in msgs))
 
     def test_builtin_fallback_no_warning(self):
         (self.nobuiltin / "other.toml").write_text(
@@ -184,7 +200,7 @@ class MappingTests(Base):
 class GenerateTests(Base):
     def test_default_targets_from_harnesses_toml(self):
         rs = generate(self.repo)
-        self.assertEqual([r.harness for r in rs], ["zcode"])
+        self.assertEqual([result.harness for result in rs], ["zcode"])
         doc = json.loads((self.repo / ".zcode/config.json").read_text())
         self.assertTrue(doc["hooks"]["enabled"])
         pre = doc["hooks"]["events"]["PreToolUse"]
@@ -206,8 +222,8 @@ class GenerateTests(Base):
         self.assertEqual(json.loads((self.repo / ".zcode/config.json").read_text())["theme"], "dark")
 
     def test_check_drift(self):
-        r = generate(self.repo, check=True)[0]
-        self.assertTrue(r.drift)
+        result = generate(self.repo, check=True)[0]
+        self.assertTrue(result.drift)
         self.assertFalse((self.repo / ".zcode/config.json").exists())
         generate(self.repo)
         self.assertFalse(generate(self.repo, check=True)[0].drift)
@@ -215,12 +231,12 @@ class GenerateTests(Base):
         self.assertTrue(generate(self.repo, check=True)[0].drift)
 
     def test_undecided_mismatches_write_nothing(self):
-        r = generate(self.repo, ["nopost"])[0]
-        ids = {u.id for u in r.undecided}
+        result = generate(self.repo, ["nopost"])[0]
+        ids = {undecided_item.id for undecided_item in result.undecided}
         self.assertIn(".agents/hooks/edit-check-posttooluse.sh:post_tool:no-event", ids)
         self.assertIn(".agents/hooks/secrets-read-guard-pretooluse.sh:pre_tool:no-tool-class", ids)
-        self.assertTrue(any("verified" in w for w in r.warnings))
-        self.assertIn("attribution", " ".join(r.unmapped))
+        self.assertTrue(any("verified" in warning for warning in result.warnings))
+        self.assertIn("attribution", " ".join(result.unmapped))
         self.assertFalse((self.repo / ".nopost/config.json").exists())
 
     def test_verified_no_warning(self):
@@ -230,9 +246,9 @@ class GenerateTests(Base):
         outside = self.tmp / "outside"
         outside.mkdir()
         os.symlink(outside, self.repo / "escape")
-        d = self.repo / ".polymorph/basecamp/mappings"
-        text = (d / "zcode.toml").read_text()
-        (d / "zcode.toml").write_text(
+        mappings_dir = self.repo / ".polymorph/basecamp/mappings"
+        text = (mappings_dir / "zcode.toml").read_text()
+        (mappings_dir / "zcode.toml").write_text(
             text.replace('config_path = ".zcode/config.json"', 'config_path = "escape/evil.json"'))
         with self.assertRaises(ValueError):
             generate(self.repo)
@@ -277,13 +293,13 @@ class SettingsShapeTest(unittest.TestCase):
         from polymorph.generate import _claude_settings, _claude_like
         from polymorph.canon import Canon, Hook
         canon = Canon(hooks=(Hook("pre_tool", ("shell",), ".agents/hooks/x.sh", None),), unmapped=())
-        m = load_mapping("claude", Path("/nonexistent-repo"))
-        flat = json.loads(_claude_settings(canon, m, {}, {})[0])
+        mapping = load_mapping("claude", Path("/nonexistent-repo"))
+        flat = json.loads(_claude_settings(canon, mapping, {}, {})[0])
         self.assertNotIn("enabled", flat["hooks"])
         group = flat["hooks"]["PreToolUse"][0]
         self.assertEqual(group["matcher"], "Bash")
         self.assertNotIn("enabled", group["hooks"][0])
-        wrapped = json.loads(_claude_like(canon, m, {}, {})[0])
+        wrapped = json.loads(_claude_like(canon, mapping, {}, {})[0])
         self.assertTrue(wrapped["hooks"]["enabled"])
 
 
@@ -299,17 +315,17 @@ class DirectDeliveryTests(Base):
         self.assertIn("python3 -m polymorph adapter", out)
 
     def test_direct_emits_bare_quoted_script(self):
-        d = self.repo / ".polymorph/basecamp/mappings"
-        text = (d / "zcode.toml").read_text().replace('template =', 'delivery = "direct"\ntemplate =', 1)
-        (d / "zcode.toml").write_text(text)
+        mappings_dir = self.repo / ".polymorph/basecamp/mappings"
+        text = (mappings_dir / "zcode.toml").read_text().replace('template =', 'delivery = "direct"\ntemplate =', 1)
+        (mappings_dir / "zcode.toml").write_text(text)
         out = generate(self.repo, ["zcode"], check=True)[0].content
         self.assertNotIn("polymorph adapter", out)
         self.assertIn('"command": "\\"$CLAUDE_PROJECT_DIR/.agents/hooks/session-start.sh\\""', out)
 
     def test_builtin_zcode_and_claude_are_direct(self):
         mapping.BUILTIN_DIR = Path(mapping.__file__).resolve().parent / "mappings"
-        for n in ("zcode", "claude"):
-            self.assertEqual(load_mapping(n, self.repo.parent).delivery, "direct")
+        for harness_name in ("zcode", "claude"):
+            self.assertEqual(load_mapping(harness_name, self.repo.parent).delivery, "direct")
 
     def test_direct_delivery_never_asks_missing_field_questions(self):
         # a direct mapping hands the hook the Claude payload unchanged, so a
@@ -319,35 +335,35 @@ class DirectDeliveryTests(Base):
         raw = tomllib.loads(
             (Path(__file__).resolve().parents[1] / "src" / "polymorph" / "mappings" / "zcode.toml").read_text())
         trimmed = dict(raw, payload_in={"tool_name": "tool_name", "cwd": "cwd"})
-        d = self.repo / ".polymorph/basecamp/mappings"
+        mappings_dir = self.repo / ".polymorph/basecamp/mappings"
 
         def toml(src: dict) -> str:
             import io
 
-            def quote(v):
-                if isinstance(v, bool):
-                    return "true" if v else "false"
-                if isinstance(v, list):
-                    return "[" + ", ".join(quote(x) for x in v) + "]"
-                return json.dumps(v)
+            def quote(value):
+                if isinstance(value, bool):
+                    return "true" if value else "false"
+                if isinstance(value, list):
+                    return "[" + ", ".join(quote(item) for item in value) + "]"
+                return json.dumps(value)
             buf = io.StringIO()
-            for k, v in src.items():
-                if isinstance(v, dict):
-                    buf.write(f"\n[{k}]\n")
-                    for kk, vv in v.items():
+            for key, value in src.items():
+                if isinstance(value, dict):
+                    buf.write(f"\n[{key}]\n")
+                    for kk, vv in value.items():
                         key = json.dumps(kk) if "." in kk or "-" in kk else kk
                         buf.write(f"{key} = {quote(vv)}\n")
                 else:
-                    buf.write(f"{k} = {quote(v)}\n")
+                    buf.write(f"{key} = {quote(value)}\n")
             return buf.getvalue()
 
-        (d / "pdirect.toml").write_text(toml(dict(trimmed, name="pdirect", delivery="direct")))
-        (d / "padapter.toml").write_text(toml(dict(trimmed, name="padapter", delivery="adapter")))
+        (mappings_dir / "pdirect.toml").write_text(toml(dict(trimmed, name="pdirect", delivery="direct")))
+        (mappings_dir / "padapter.toml").write_text(toml(dict(trimmed, name="padapter", delivery="adapter")))
         (self.repo / ".polymorph/basecamp/config.toml").write_text(
             'enabled = ["pdirect", "padapter"]\n')
-        rs = {r.harness: r for r in generate(self.repo)}
-        self.assertEqual([u.kind for u in rs["pdirect"].undecided], [])
-        self.assertIn("missing-field", {u.kind for u in rs["padapter"].undecided})
+        rs = {result.harness: result for result in generate(self.repo)}
+        self.assertEqual([undecided_item.kind for undecided_item in rs["pdirect"].undecided], [])
+        self.assertIn("missing-field", {undecided_item.kind for undecided_item in rs["padapter"].undecided})
 
     def test_validate_rejects_non_identity(self):
         from polymorph.validate import validate_mapping
@@ -355,12 +371,12 @@ class DirectDeliveryTests(Base):
         self.assertEqual(validate_mapping(base), [])
         bad_in = self._write()
         bad_in["payload_in"] = dict(bad_in["payload_in"], cwd="workingDir")
-        self.assertTrue(any("payload_in.cwd" in e for e in validate_mapping(bad_in)))
+        self.assertTrue(any("payload_in.cwd" in error for error in validate_mapping(bad_in)))
         bad_out = self._write(payload_out={"deny": {"exit": 2}})
-        self.assertTrue(any("payload_out" in e for e in validate_mapping(bad_out)))
+        self.assertTrue(any("payload_out" in error for error in validate_mapping(bad_out)))
         ext = self._write()
         ext["payload_in"] = dict(ext["payload_in"], extractor="apply_patch_paths")
-        self.assertTrue(any("extractor" in e for e in validate_mapping(ext)))
+        self.assertTrue(any("extractor" in error for error in validate_mapping(ext)))
         self.assertTrue(validate_mapping(self._write(delivery="sideways")))
         # the same non-identity mapping is fine under the adapter
         adapter = self._write(delivery="adapter", payload_out={"deny": {"exit": 2}})
@@ -373,9 +389,9 @@ class DirectDeliveryTests(Base):
         bad = self._write()
         bad["tools"] = dict(bad["tools"], shell="run_shell")
         errs = validate_mapping(bad)
-        self.assertTrue(any("tools.shell" in e for e in errs), errs)
+        self.assertTrue(any("tools.shell" in error for error in errs), errs)
         errs = validate_mapping(self._write(tools={"mcp": "evil__x"}))
-        self.assertTrue(any("tools.mcp" in e for e in errs), errs)
+        self.assertTrue(any("tools.mcp" in error for error in errs), errs)
         self.assertEqual(validate_mapping(self._write(tools={"mcp": "mcp__x"})), [])
 
     def test_parse_rejects_direct_non_identity(self):
@@ -385,12 +401,12 @@ class DirectDeliveryTests(Base):
 
     def test_check_reports_error(self):
         from polymorph import check
-        d = self.repo / ".polymorph/basecamp/mappings"
-        (d / "zcode.toml").write_text(
-            (d / "zcode.toml").read_text().replace('template =', 'delivery = "direct"\ntemplate =', 1)
+        mappings_dir = self.repo / ".polymorph/basecamp/mappings"
+        (mappings_dir / "zcode.toml").write_text(
+            (mappings_dir / "zcode.toml").read_text().replace('template =', 'delivery = "direct"\ntemplate =', 1)
             + '\n[payload_out.deny]\nexit = 2\n')
         findings = check.run_check(self.repo, ["zcode"])
-        self.assertTrue(any(f.severity == "error" and f.code == "mapping-invalid" for f in findings))
+        self.assertTrue(any(finding.severity == "error" and finding.code == "mapping-invalid" for finding in findings))
 
 
 class ValidateOutTests(unittest.TestCase):
@@ -412,20 +428,20 @@ class ValidateOutTests(unittest.TestCase):
 
     def test_known_placeholders_valid(self):
         from polymorph.validate import validate_mapping
-        m = self._base(deny={"exit": 2, "stderr": "{reason}"},
+        mapping = self._base(deny={"exit": 2, "stderr": "{reason}"},
                        warn={"exit": 0, "stdout": "{context}"})
-        self.assertEqual(validate_mapping(m), [])
+        self.assertEqual(validate_mapping(mapping), [])
 
     def test_unknown_placeholder_is_an_error(self):
         from polymorph.validate import validate_mapping
         errs = validate_mapping(self._base(deny={"exit": 2, "stderr": "{reson}"}))
-        self.assertTrue(any("reson" in e for e in errs), errs)
+        self.assertTrue(any("reson" in error for error in errs), errs)
 
     def test_deny_or_ask_exit_zero_is_an_error(self):
         from polymorph.validate import validate_mapping
         for kind in ("deny", "ask"):
             errs = validate_mapping(self._base(ask_enforced=kind == "ask", **{kind: {"exit": 0}}))
-            self.assertTrue(any(f"{kind}.exit" in e for e in errs), errs)
+            self.assertTrue(any(f"{kind}.exit" in error for error in errs), errs)
         for kind in ("allow", "warn", "remind"):
             self.assertEqual(validate_mapping(self._base(**{kind: {"exit": 0}})), [])
 
@@ -436,7 +452,7 @@ class ValidateOutTests(unittest.TestCase):
         for kind in ("deny", "ask"):
             for spec in ({}, {"stdout": "x"}, {"stderr": "x"}, {"exit": 1}, {"exit": 3}):
                 errs = validate_mapping(self._base(ask_enforced=kind == "ask", **{kind: spec}))
-                self.assertTrue(any(f"{kind}.exit" in e for e in errs), (kind, spec, errs))
+                self.assertTrue(any(f"{kind}.exit" in error for error in errs), (kind, spec, errs))
         self.assertEqual(validate_mapping(self._base(deny={"exit": 2})), [])
         self.assertEqual(validate_mapping(self._base(ask_enforced=True,
                                                      ask={"exit": 2, "stderr": "{reason}"})), [])
@@ -446,9 +462,9 @@ class HookCommandTimeoutTests(unittest.TestCase):
     def test_adapter_command_carries_the_hook_timeout(self):
         from polymorph import generate, mapping as mapping_mod
 
-        m = mapping_mod.load_mapping("gemini")   # adapter delivery
-        self.assertIn("--timeout 300", generate.hook_command(m, "s.sh", 300))
-        self.assertNotIn("--timeout", generate.hook_command(m, "s.sh"))
+        mapping = mapping_mod.load_mapping("gemini")   # adapter delivery
+        self.assertIn("--timeout 300", generate.hook_command(mapping, "s.sh", 300))
+        self.assertNotIn("--timeout", generate.hook_command(mapping, "s.sh"))
         direct = mapping_mod.load_mapping("zcode")   # direct delivery: the harness owns the timeout
         self.assertNotIn("--timeout", generate.hook_command(direct, "s.sh", 300))
 
@@ -512,7 +528,7 @@ class SessionEventTests(Base):
     def test_target_without_the_event_asks_instead_of_dropping_the_hook(self):
         # the fixture repo's own zcode mapping predates the events: no-event, undecided
         result = generate(self.repo, ["zcode"], check=True)[0]
-        ids = {m.id for m in result.undecided}
+        ids = {mismatch.id for mismatch in result.undecided}
         self.assertEqual(ids, {".agents/hooks/session-start.sh:stop:no-event",
                                ".agents/hooks/session-start.sh:user_prompt_submit:no-event"})
 

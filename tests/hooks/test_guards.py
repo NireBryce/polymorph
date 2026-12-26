@@ -333,6 +333,12 @@ class GitGuardPreToolUse(GuardCase):
             f"g=git; cd '{spaced}'; $g reset --hard",
             f"cd '{spaced}'; $(which git) reset --hard",
             f"alias g=git; cd '{spaced}'; g reset --hard",
+            # A shell-option line is plain, but it does not make a later
+            # unreadable cd readable, and a set that carries more than
+            # option flags is outside the grammar.
+            f"set -e\ncd '{spaced}'\ngit reset --hard",
+            f"set -e $(cd '{spaced}'); git reset --hard",
+            f"set -- '{spaced}'; cd \"$1\"; git reset --hard",
         ):
             out = run_guard(self.script, bash_payload(cmd, clean))
             decision = (out or {}).get("hookSpecificOutput", {}).get(
@@ -350,7 +356,13 @@ class GitGuardPreToolUse(GuardCase):
                     f"cd {repo} && git reset --hard",
                     "git fetch origin && git reset --hard origin/experimental",
                     f"git -C {repo} checkout -- .",
-                    "git status --short\ngit reset --hard HEAD~0"):
+                    "git status --short\ngit reset --hard HEAD~0",
+                    # AGENTS.md asks for `set -e` first in a multi-step
+                    # command; a shell-option line does not move the repo
+                    "set -e\ngit reset --hard origin/experimental",
+                    f"set -euo pipefail\ncd {repo}\ngit reset --hard",
+                    "set -o pipefail; git status; git checkout -- .",
+                    "set -e && set +x && git reset --hard"):
             self.assertIsNone(run_guard(self.script, bash_payload(cmd, repo)),
                               cmd)
 
@@ -1039,6 +1051,26 @@ class Wiring(unittest.TestCase):
             with self.subTest(script=script.name):
                 compile(script.read_text(), str(script), "exec")
 
+
+
+@unittest.skipUnless(TOOLS_PRESENT, SKIP_REASON)
+class RepoScenarios(unittest.TestCase):
+    """.polymorph/basecamp/scenarios.toml replayed against this repo's own
+    guard (`polymorph manage scenarios`, issue #136): runs here, where jq is
+    known to be present, so preflight covers it."""
+
+    def test_every_hook_scenario_matches(self):
+        import contextlib
+        import io
+        import sys
+
+        sys.path.insert(0, str(REPO / "src"))
+        from polymorph.scenarios import run_scenarios
+
+        with contextlib.redirect_stderr(io.StringIO()):
+            lines, code = run_scenarios(REPO, "claude")
+        self.assertEqual(code, 0, "\n".join(lines))
+        self.assertTrue(any(line.startswith("ok    hook  ") for line in lines), lines)
 
 
 if __name__ == "__main__":

@@ -69,6 +69,19 @@ polymorph manage conformance [--harness HARNESS]
 |---|---|
 | `--harness HARNESS` | replay only this harness's fixtures (default: all) |
 
+## polymorph manage scenarios
+
+Replay the hook scenarios in .polymorph/basecamp/scenarios.toml against the repo's hook scripts (runs them; no model, no harness).
+
+```
+polymorph manage scenarios [--repo REPO] [--harness HARNESS]
+```
+
+| Argument | Meaning |
+|---|---|
+| `--repo REPO` | repository root (default .) |
+| `--harness HARNESS` | harness whose mapping sets the GUARD_* variables the hooks see (default claude) |
+
 ## polymorph manage adopt
 
 Move agent files at rest into the basecamp store and symlink them back.
@@ -115,8 +128,22 @@ polymorph adapter --harness HARNESS [--mappings MAPPINGS] [--trust-dir TRUST_DIR
 | `--mappings MAPPINGS` | directory of mappings to load; must be trusted (see --trust-dir) |
 | `--trust-dir TRUST_DIR` | additional directory mappings may be loaded from; repeatable |
 | `--repo REPO` | repository root (default: the nearest directory above the working directory with .agents/) |
-| `--timeout TIMEOUT` | seconds before the hook is killed (default 60); a killed hook is NOT checked, never a deny |
+| `--timeout TIMEOUT` | seconds before the hook is killed (default 60); a killed hook blocks the call, unless --fail-open |
 | `--fail-open` | on an adapter or hook fault, let the call run with a NOT-checked message (default: block it) |
+
+## polymorph record-skill-load
+
+Append one skill-load line to a log (a generated hook runs it; always exits 0).
+
+```
+polymorph record-skill-load --harness HARNESS [--repo REPO] log
+```
+
+| Argument | Meaning |
+|---|---|
+| `log` | after `--`: the JSONL file to append to |
+| `--harness HARNESS` | harness whose mapping's [skill_load] says where the skill name is |
+| `--repo REPO` | repository root (default: the nearest directory above the working directory with .agents/) |
 
 ## polymorph inventory
 

@@ -12,7 +12,8 @@ just vendor-backchannel
 and commit `flake.lock` and this directory together. `nix flake check` (in
 `just check` and CI) fails while the copy and the pin disagree
 (`checks.backchannel-vendored` in `flake.nix`). Running the tool needs only
-`python3`: `just agent-log ARGS` or `python3 vendor/backchannel/agent_log.py ARGS`.
+Python 3.12 or later (it exits 2 on an older one; polymorph itself still runs on
+3.11): `just agent-log ARGS` or `python3 vendor/backchannel/agent_log.py ARGS`.
 Deactivated since 2026-12-08 (`docs/plan-next-phases.md`, T5): sessions do not use it until the user turns it back on. This repository's conventions for it are in `.agent-log.toml`; the procedure is
 skill `agent-log`; the style guide is backchannel's `style-guide.md`.
 

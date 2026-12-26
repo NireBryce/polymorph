@@ -12,11 +12,15 @@ polymorph manage validate file
 .br
 polymorph manage conformance [\-\-harness HARNESS]
 .br
+polymorph manage scenarios [\-\-repo REPO] [\-\-harness HARNESS]
+.br
 polymorph manage adopt [\-\-repo REPO] [\-\-dry\-run] [\-\-no\-links]
 .br
 polymorph equip [\-\-repo REPO] \-\-harness HARNESS [\-\-dry\-run] [\-\-no\-links] [\-\-gitignore] [\-\-kinds A,B]
 .br
 polymorph adapter \-\-harness HARNESS [\-\-mappings MAPPINGS] [\-\-trust\-dir TRUST_DIR ...] [\-\-repo REPO] [\-\-timeout TIMEOUT] [\-\-fail\-open] script...
+.br
+polymorph record\-skill\-load \-\-harness HARNESS [\-\-repo REPO] log
 .br
 polymorph inventory [\-\-repo REPO] [\-\-harness NAME ...] [\-\-json]
 .br
@@ -103,6 +107,18 @@ polymorph manage conformance [\-\-harness HARNESS]
 .TP
 .B \-\-harness HARNESS
 replay only this harness's fixtures (default: all)
+.SS polymorph manage scenarios
+Replay the hook scenarios in .polymorph/basecamp/scenarios.toml against the repo's hook scripts (runs them; no model, no harness).
+.PP
+.nf
+polymorph manage scenarios [\-\-repo REPO] [\-\-harness HARNESS]
+.fi
+.TP
+.B \-\-repo REPO
+repository root (default .)
+.TP
+.B \-\-harness HARNESS
+harness whose mapping sets the GUARD_* variables the hooks see (default claude)
 .SS polymorph manage adopt
 Move agent files at rest into the basecamp store and symlink them back.
 .PP
@@ -165,10 +181,25 @@ additional directory mappings may be loaded from; repeatable
 repository root (default: the nearest directory above the working directory with .agents/)
 .TP
 .B \-\-timeout TIMEOUT
-seconds before the hook is killed (default 60); a killed hook is NOT checked, never a deny
+seconds before the hook is killed (default 60); a killed hook blocks the call, unless \-\-fail\-open
 .TP
 .B \-\-fail\-open
 on an adapter or hook fault, let the call run with a NOT\-checked message (default: block it)
+.SS polymorph record\-skill\-load
+Append one skill\-load line to a log (a generated hook runs it; always exits 0).
+.PP
+.nf
+polymorph record\-skill\-load \-\-harness HARNESS [\-\-repo REPO] log
+.fi
+.TP
+.B log
+after `\-\-`: the JSONL file to append to
+.TP
+.B \-\-harness HARNESS
+harness whose mapping's [skill_load] says where the skill name is
+.TP
+.B \-\-repo REPO
+repository root (default: the nearest directory above the working directory with .agents/)
 .SS polymorph inventory
 The repo's discover\-and\-report surface and each harness's gaps.
 .PP

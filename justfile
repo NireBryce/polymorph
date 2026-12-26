@@ -45,6 +45,10 @@ reference-check:
 self-check:
     python3 scripts/self_check.py
 
+# Replay .polymorph/basecamp/scenarios.toml's hook scenarios against this repo's own guard (needs jq, as the guard does; guards-test runs them too); skill scenarios are listed, not run
+scenarios:
+    PYTHONPATH=src python3 -m polymorph manage scenarios
+
 # Add, read, archive, prune, flag or resolve agent-log entries (vendor/backchannel; style guide in NireBryce/backchannel); try `just agent-log read`
 agent-log *args:
     python3 vendor/backchannel/agent_log.py "$@"
@@ -57,8 +61,16 @@ agent-log-check:
 vendor-backchannel *args:
     python3 scripts/vendor_backchannel.py "$@"
 
+# The skills shared through github.com/NireBryce/helen: check the copies, or fetch newer ones (`just helen sync --update`, network)
+helen *args:
+    python3 .helen/helen.py "$@"
+
+# Fail if a shared skill's copy was edited or its link is missing
+helen-check:
+    python3 .helen/helen.py check
+
 # Everything CI runs. Without just: python3 scripts/run_recipe.py preflight
-preflight: test guards-test docs lint check self-check agent-log-check
+preflight: test guards-test docs lint check self-check agent-log-check helen-check
 
 # Point git at .githooks (pre-commit runs docs and lint; commit-msg fixes the Claude trailer and refuses faces)
 install-hooks:
@@ -68,6 +80,10 @@ install-hooks:
 ci-wait *args:
     python3 scripts/ci_wait.py "$@"
 
-# Merge a green PR pinned to its head, close the issues its body says it Closes, fast-forward its base branch, delete the branch and its worktree
+# Wait for CI, check that a PR can land on experimental, and print the ship-land command; changes nothing (script from helen)
+ship-ready pr *args:
+    python3 .helen/skills/remote/ship/scripts/ship.py ready "$@"
+
+# On a yes only: merge the head that ship-ready showed, close the issues its body says it Closes, fast-forward its base branch, delete the branch and its worktree
 ship-land pr *args:
-    python3 scripts/ship_land.py "$@"
+    python3 .helen/skills/remote/ship/scripts/ship.py land "$@"

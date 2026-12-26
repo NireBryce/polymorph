@@ -27,7 +27,8 @@ class RealJustfileTests(unittest.TestCase):
     def test_every_recipe_in_the_real_justfile_is_runnable(self):
         recipes = runner.parse_justfile((ROOT / "justfile").read_text())
         self.assertIn("preflight", recipes)
-        self.assertEqual(recipes["preflight"].deps, ["test", "guards-test", "docs", "lint", "check", "self-check", "agent-log-check"])
+        self.assertEqual(recipes["preflight"].deps, ["test", "guards-test", "docs", "lint", "check", "self-check", "agent-log-check",
+                                                     "helen-check"])
         self.assertEqual(recipes["ship-land"].params, ["pr", "*args"])
         self.assertTrue(recipes["test"].description)
 
@@ -46,7 +47,7 @@ class RealJustfileTests(unittest.TestCase):
         stdout = io.StringIO()
         with contextlib.redirect_stdout(stdout):
             self.assertEqual(runner.main([]), 0)
-        for name in ("preflight", "self-check", "ci-wait", "ship-land pr *args"):
+        for name in ("preflight", "self-check", "ci-wait", "ship-ready pr *args", "ship-land pr *args"):
             self.assertIn(name, stdout.getvalue())
         self.assertNotIn("default", stdout.getvalue())
 
@@ -110,7 +111,7 @@ class ArgumentCountTests(unittest.TestCase):
     recipe = runner.Recipe("ship-land", ["pr", "*args"], [])
 
     def test_enough_arguments_pass(self):
-        runner.check_argument_count(self.recipe, ["12", "--allow-base", "two words"])
+        runner.check_argument_count(self.recipe, ["12", "--head", "two words"])
 
     def test_missing_required_argument_is_a_usage_error(self):
         with self.assertRaises(runner.JustfileError) as caught:

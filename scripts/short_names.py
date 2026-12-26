@@ -33,6 +33,7 @@ site and asserts they are all found.
 """
 import ast
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -47,8 +48,11 @@ PRAGMA = "# short-name: ok"
 
 
 def repo_root():
+    # a hook in a linked worktree runs with GIT_DIR set; git then takes the cwd
+    # (scripts/ under -C) as the top level, so ask without it
+    env = {key: value for key, value in os.environ.items() if key not in ("GIT_DIR", "GIT_WORK_TREE")}
     result = subprocess.run(["git", "-C", str(HERE), "rev-parse", "--show-toplevel"],
-                            capture_output=True, text=True)
+                            capture_output=True, text=True, env=env)
     if result.returncode != 0:
         sys.exit("short_names: not inside a git repository")
     return Path(result.stdout.strip())

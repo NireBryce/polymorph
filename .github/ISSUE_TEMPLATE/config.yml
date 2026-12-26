@@ -1,3 +1,5 @@
+# Written by `helen.py templates sync` from helen, by [templates] in helen's
+# config.toml. Change it there: `helen.py check` fails on an edit here.
 blank_issues_enabled: false
 contact_links:
   - name: Report a harness's hook support
