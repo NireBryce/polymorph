@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """List helen's skills, copy chosen ones into a repository, and check the
 copies. Do the same for GitHub Actions workflows, the templates of pull
-requests and issues, and the hooks and rules of Claude Code.
+requests and issues, the hooks and rules of Claude Code, and check scripts.
 
   helen.py list
   helen.py add <skill> [--repo DIR] [--update] [--from DIR]
@@ -15,6 +15,7 @@ requests and issues, and the hooks and rules of Claude Code.
   helen.py templates list | compare | sync | check     with the same options
   helen.py hooks     list | compare | sync | check
   helen.py rules     list | compare | sync | check
+  helen.py checks    list | compare | sync | check
 
 `compare` and `check` take --repo more than once, for several repositories.
 
@@ -60,7 +61,7 @@ changes. Scripts and tests that the old skill kept elsewhere stay.
 from the lock, a listed skill is missing, a link is missing or wrong, an
 extension names a skill that is not listed, or `.claude/skills` exists and a
 skill cannot be reached through it. With an [actions], [templates],
-[hooks] or [rules] table in config.toml it checks those too.
+[hooks], [rules] or [checks] table in config.toml it checks those too.
 
 `actions` keeps workflows in `.github/workflows/`, by a table in config.toml:
 
@@ -135,6 +136,18 @@ repository and never over them:
 
   [rules]
   topics = ["nix", "scripts"]
+
+`checks` writes scripts into `.agents/checks/`, for the repository's CI, git hooks or
+recipes to run. sync runs none of them, and does not change what does:
+
+  [checks]
+  names = ["no-faces"]
+
+  [checks.short-names]          # `checks list` has the settings
+  exclude = ["vendor/"]
+
+It names each file elsewhere in the repository that has the name of one, because that is
+often an older copy.
 
 `actions check` changes nothing and uses no network. It fails when a file differs
 from the lock, [actions] changed since the last sync, or a workflow uses an action
@@ -608,6 +621,7 @@ def cmd_check(args):
 # ---- actions: where they come from -------------------------------------
 
 WORKFLOWS = ".github/workflows"
+CHECKS = ".agents/checks"
 
 
 class Kind:
@@ -663,6 +677,10 @@ def find_rules(top):
                      for path in sorted((top / place).glob("*.md"))], top)
 
 
+def find_checks(top):
+    return names_of(sorted((top / CHECKS).glob("*.py")), top)
+
+
 KINDS = {kind.name: kind for kind in (
     Kind("actions", "workflows", "workflow", "actions/workflows",
          WORKFLOWS + "/{name}.yml", find_workflows, pins=True),
@@ -670,7 +688,8 @@ KINDS = {kind.name: kind for kind in (
     Kind("hooks", "scripts", "hook", "hooks", ".agents/hooks/{name}", find_hooks),
     # In a folder of their own, so that they never replace a repository's rule.
     Kind("rules", "topics", "rule", "rules", ".claude/rules/helen/{name}.md",
-         find_rules))}
+         find_rules),
+    Kind("checks", "names", "check", "checks", CHECKS + "/{name}.py", find_checks))}
 SETTINGS = ".claude/settings.json"
 RULE_FOLDERS = (".agents/rules", ".claude/rules")
 REPOSITORY = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")
@@ -1333,7 +1352,7 @@ class Plan:
             name for name in self.texts if self.shown(name) not in owned
             and (self.path(name).exists() or self.path(name).is_symlink())]
         self.notes = {"actions": self.version_notes, "rules": self.rule_notes,
-                      "templates": self.template_notes}.get(
+                      "templates": self.template_notes, "checks": self.check_notes}.get(
                           managed.kind.name, list)()
         self.versions = self.version_changes() if managed.pins else []
         self.runs, self.added, self.claude = {}, [], None
@@ -1365,6 +1384,16 @@ class Plan:
                for path in (top / folder).rglob("*.md") if path.name in names}
         return [f"{place} is about the same as a shared rule: take out what both say"
                 for place in sorted(own - written)]
+
+    def check_notes(self):
+        """The files elsewhere in the repository with the name of a shared check."""
+        written = set(map(self.shown, self.texts))
+        tracked = subprocess.run(["git", "ls-files", "-z"], capture_output=True, text=True,
+                                 cwd=self.managed.target.top, errors="replace")
+        return [f"{place} has the name of a shared check: if it is an older copy, delete "
+                "it and its tests, and change what runs it"
+                for place in tracked.stdout.split("\0") if place not in written
+                and Path(place).name in {Path(shown).name for shown in written}]
 
     def shown(self, name):
         return self.places[name]

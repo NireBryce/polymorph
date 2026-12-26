@@ -79,7 +79,7 @@ loadout manager (its role), onboarding run, gap report — is fixed in
   when the harness's own instructions say to add a model name or an email;
   prose says "the user", never their name. `.agents/settings.json` sets it
   for Claude Code, `.githooks/commit-msg` corrects the Claude shape, and CI
-  fails a PR commit that has another (`scripts/check_trailers.py`).
+  fails a PR commit that has another (`.agents/checks/check_trailers.py`).
 - **A test that reads the environment runs the CLI with `PATH` only**
   (`clean=True` in `tests/test_discover.py`'s `run_cli`), or it passes here
   and fails on a CI runner (`wiki/agents-lessons-learned.md`).
@@ -143,11 +143,11 @@ exit status separately, or use `set -o pipefail`.
 | `src/polymorph/fixtures/NAME/*.json` | one payload/answer fixture per mapping per case |
 | `scripts/` | `ci_wait.py`: the `just ci-wait` recipe, which skill `promote-to-main` uses, tested with a fake `gh` and `git` on PATH (`tests/stubtools.py`); `gen_reference.py`: writes `docs/usage.md` and `man/polymorph.1` from the argparse parser (`just reference`); `self_check.py`: `just self-check`; `run_recipe.py`: runs justfile recipes where `just` is not installed (refuses syntax beyond the subset the justfile uses, so recipe logic lives here) |
 | `vendor/backchannel/` | the agent log (`just agent-log`, `just agent-log-check`), copied from the NireBryce/backchannel commit `flake.lock` pins by `scripts/vendor_backchannel.py` (`just vendor-backchannel`); `checks.backchannel-vendored` in `flake.nix` fails when the copy drifts; its README lists every file here that references the log; this repo's conventions for it are in `.agent-log.toml` |
-| `scripts/` (checks) | `no_faces.py` (kaomoji and text faces in files, commit messages, PR bodies), `short_names.py` and `short-names-baseline.json` (one-letter names; the baseline only shrinks), `check_trailers.py` (CI: the Claude trailer on a PR's commits); ported from NireBryce/nixos-configs |
+| `.agents/checks/` | helen writes these: `no_faces.py` (kaomoji and text faces in files, commit messages, PR bodies), `short_names.py` (one-letter names; its baseline, `scripts/short-names-baseline.json`, only shrinks), `check_trailers.py` (CI: the Claude trailer on a PR's commits). Their tests are in helen |
 | `tests/` | `test_*.py` unit tests, `fixture_repo/` a sample agent config, `docs.py` the doc checks, `hooks/test_guards.py` the hook fixtures (`just guards-test`; not under `just test`) |
 | `docs/` | `SPEC.md` (contract), `cli.md`, notes on observed harnesses |
 | `wiki/` | `agents-lessons-learned.md` (mistakes, one line each, with its Home), `patterns.md` (how the repo is developed with agents), `code-style.md`, `risk-and-impact.md` (the 1-10 scale every PR body and change-proposing issue ends with), `behavior-NAME.md` (what a harness reads and how its hooks behave, gathered before its modules are written), and `agent-log/BRANCH.log` (the committed archive of the agent log, written by `just agent-log archive`) |
-| `.helen/` | what is shared with other repos: `config.toml` lists the skills, and has a table each for `actions`, `templates`, and `hooks`; `skills/extensions/` holds what is true only here |
+| `.helen/` | what is shared with other repos: `config.toml` lists the skills, and has a table each for `actions`, `templates`, `hooks`, and `checks`; `skills/extensions/` holds what is true only here |
 | `.github/` | CI (`check.yml` runs `just preflight`), the weekly `flake.lock` PR (`update-flake-lock.yml`, which also refreshes `vendor/backchannel/`, and merges once `preflight` passes; one that is open the next day failed it), PR and issue templates. helen writes the updater, the PR template, `bug_report.yml`, and `config.yml`; `harness-report.yml` is this repo's own |
 | `.agents/settings.json`, `.agents/hooks/` | this repo's own Claude Code settings (`.claude/settings.json` links to it): the trailer, `skillOverrides` turning off Claude Code's built-in `ship-local` so the repo's `ship` is listed, and two hooks: `session-start.sh` (branch, worktree, dirty count; sets `core.hooksPath`) and `git-guard-pretooluse.sh` (denies a destructive git command on a dirty tree, asks on force push, `branch -D`, `stash drop`, and the like). helen writes both, and the guard's helpers `heredoc_data.py` and `shell_vars.py`, so a fix goes to helen. `session-start-extra` is this repo's own: `session-start.sh` adds what it prints |
 | `.githooks/` | pre-commit (docs, lint, faces, one-letter names) and commit-msg (Claude trailer, faces); `just install-hooks` or the SessionStart hook wires them |
@@ -173,16 +173,18 @@ exit status separately, or use `set -o pipefail`.
 | `promote-to-main` | bringing `experimental` to `main` with the usage reference, man page, and docs true |
 | `note-a-pattern` | proposing a development pattern for the wiki when you notice one |
 | `boyscouting` | small, local fixes in a file you are already changing, in the same commit |
+| `plain-prose` | text that is easy to read: before you commit what you wrote, or when asked to rewrite |
 | `handoff` | ending a session with a PR whose body is the handoff note |
+| `guards-without-hooks` | asking the git guard about a command, in a harness that does not run the hooks |
 
-`use-a-worktree`, `propose-issue`, `boyscouting`, `investigate-bug`, `handoff`, `docs-sync`, and `ship` are links to copies of
+`use-a-worktree`, `propose-issue`, `boyscouting`, `investigate-bug`, `handoff`, `plain-prose`, `docs-sync`, `guards-without-hooks`, and `ship` are links to copies of
 [helen](https://github.com/NireBryce/helen)'s skills in `.helen/skills/remote/`. Do not edit
 a copy: `just helen-check` fails on it. Put what is true only here in
 `.helen/skills/extensions/<name>.md`, which the skill's first step reads.
 
 helen also writes the files that `.helen/*-lock.json` list. `just helen-check` fails on an
 edit to one. Change `.helen/config.toml`, run `just helen <table> compare`, and then `just
-helen <table> sync`, where `<table>` is `actions`, `templates`, or `hooks`.
+helen <table> sync`, where `<table>` is `actions`, `templates`, `hooks`, or `checks`.
 
 ## Before calling it done
 
@@ -214,6 +216,8 @@ Oxford comma: "skills, rules, and hooks". This applies to everything you
 write here: this file, skills, docs, the wiki, code comments, commit
 messages, and PR bodies.
 
+- Follow skill `plain-prose` before you commit or send text that you wrote. It
+  has the steps for a read-through, which no check does for you.
 - Lead with the instruction or fact, then give the reason in one sentence.
   A reader who knows why can handle the case the rule didn't anticipate.
 - Use imperatives for instructions and plain declaratives for facts. Define
@@ -261,7 +265,7 @@ command string verbatim and wrapped:
 Keep kaomoji, text faces and emoji out of anything that leaves the
 transcript: files in the repo, commit messages, PR and issue bodies, handoff
 notes, and subagent prompts. Those are read without the conversation, where
-a face carries no meaning. `just lint` (`scripts/no_faces.py`, in preflight),
+a face carries no meaning. `just lint` (`.agents/checks/no_faces.py`, in preflight),
 `.githooks/commit-msg`, and skill `ship`'s PR-body step check for kaomoji
 and text faces. They do not check emoji, because the repo already uses some
 on purpose: the PR disclosure line.

@@ -1,7 +1,7 @@
 # Shared skills copied from https://github.com/NireBryce/helen. `just helen sync`
 # writes skills/remote/, lock.json, and helen.py: change those in helen, and put what is
 # true only here in skills/extensions/<name>.md.
-skills = ["boyscouting", "docs-sync", "handoff", "investigate-bug", "propose-issue", "ship", "use-a-worktree"]
+skills = ["boyscouting", "docs-sync", "guards-without-hooks", "handoff", "investigate-bug", "plain-prose", "propose-issue", "ship", "use-a-worktree"]
 
 [use-a-worktree]
 base = "origin/experimental"
@@ -24,7 +24,7 @@ repo = "NireBryce/polymorph"
 base = "experimental"
 remove-worktree = true
 
-# What follows is written by helen into .github/ and .agents/hooks/.
+# What follows is written by helen into .github/, .agents/hooks/, and .agents/checks/.
 # Change it here, run `just helen <table> compare`, then `just helen <table> sync`.
 [actions]
 workflows = ["update-flake-lock"]
@@ -91,3 +91,11 @@ trunks = "main experimental"
 trunk = "experimental"
 
 # No [rules]: ZCode does not read rule files, and `just self-check` fails on a gap.
+
+[checks]
+names = ["no-faces", "short-names", "trailers"]
+
+[checks.short-names]
+baseline = "scripts/short-names-baseline.json"
+# `vendor/backchannel/` is compared with its source, so a new name in it is drift.
+exclude = ["vendor/"]

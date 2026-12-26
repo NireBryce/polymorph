@@ -6,7 +6,7 @@
   first and last, as skill `ship` says. Add **Risk and impact**, scored as skill `ship`
   step 4 describes. **Verified** names the rung reached (unit tests, ran the CLI, ran in a
   live harness).
-- Before step 4, check the note for faces: `python3 scripts/no_faces.py message
+- Before step 4, check the note for faces: `python3 .agents/checks/no_faces.py message
   <note-file>`.
 - Step 6: the line for the next session is `Continue PR #<n>: read it by skill handoff,
   "Picking up a handoff", then do its Next step.`
