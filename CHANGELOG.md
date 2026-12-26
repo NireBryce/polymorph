@@ -14,6 +14,11 @@ use; each entry that does says what breaks.
   `.helen/config.toml`. Breaks: `--allow-base` is gone; pass `--base BRANCH` for a stacked
   PR. `scripts/ship_land.py` is removed.
 
+- **The checks for faces, one-letter names, and trailers come from helen (for work on this
+  repo):** they are in `.agents/checks/`. `just lint` and `just short-names` run them as
+  before. Breaks: a call of `scripts/no_faces.py`, `scripts/short_names.py`, or
+  `scripts/check_trailers.py`.
+
 - **`manage adopt` leaves `.agents/skills/` in place (breaking):** it moves only memory
   files and rules into the store. Which skills a repo has now belongs to the repo or to a
   tool that keeps them, such as helen, whose links a move would break. Breaks: a script

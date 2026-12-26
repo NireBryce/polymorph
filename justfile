@@ -24,12 +24,12 @@ docs:
 lint:
     python3 -m compileall -q src tests scripts
     python3 tests/lint.py
-    python3 scripts/no_faces.py check
-    python3 scripts/short_names.py check
+    python3 .agents/checks/no_faces.py check
+    python3 .agents/checks/short_names.py check
 
 # List every one-letter name (short-names list [PATH...]), or rewrite the shrink-only baseline (short-names update)
 short-names *args:
-    python3 scripts/short_names.py "$@"
+    python3 .agents/checks/short_names.py "$@"
 
 # Rewrite docs/usage.md and man/polymorph.1 from the real argparse parser
 reference:

@@ -1,6 +1,6 @@
 {
   "source": "helen",
-  "commit": "28fad7beba54f354a6650663fb959a0574102e4eb5f1253d6c293ff7f5db787d",
+  "commit": "9f31a174b0b89871abcaf894196260bc1e394b3b88f126d5defb9602e4cced93",
   "config": {
     "workflows": [
       "update-flake-lock"
@@ -22,31 +22,31 @@
       "v7.1.0"
     ],
     "actions/configure-pages": [
-      "983d7736d9b0ae728b81ab479565c72886d7745b",
-      "v5.0.0"
+      "45bfe0192ca1faeb007ade9deae92b16b8254a0d",
+      "v6.0.0"
     ],
     "actions/upload-pages-artifact": [
-      "56afc609e74202658d3ffba0e8f6dda462b719fa",
-      "v3.0.1"
+      "fc324d3547104276b827a68afc52ff2a11cc49c9",
+      "v5.0.0"
     ],
     "actions/deploy-pages": [
-      "d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e",
-      "v4.0.5"
+      "368f82528645a54fb793d4d04e342629a3f51346",
+      "v5.0.1"
     ],
     "cachix/install-nix-action": [
-      "3dc140bfc76c49fbd4dd958429132e3746bcb086",
-      "v31.11.5"
+      "f0447bf06aa65bf41cbcb8dc59be1676534b620c",
+      "v32.1.1"
     ],
     "DeterminateSystems/nix-installer-action": [
-      "2559b44fed7d4fc978e8dd0e379661afb8b73590",
-      "2026-11-16"
+      "c8249a3f7a40404c74628cf4686960563414c544",
+      "2026-12-10"
     ],
     "DeterminateSystems/update-flake-lock": [
-      "a6b01882e9290a55d390f352ff11664ceea1661a",
-      "2026-11-04"
+      "3416ece8e0dff9fb7285f97655cd24c6f14167eb",
+      "2026-12-09"
     ]
   },
   "files": {
-    ".github/workflows/update-flake-lock.yml": "ab884eeaf178d467c245313a6713c957c5dae091a4f856e02d0380ae2c0bc997"
+    ".github/workflows/update-flake-lock.yml": "d70042017fc15cfdfc27276ebc4972085f7baaba19b2362ee1a6e2905909f244"
   }
 }
