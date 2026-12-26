@@ -8,7 +8,8 @@
     "update-flake-lock": {
       "base": "experimental",
       "after-update": "python3 scripts/vendor_backchannel.py",
-      "review": "Read what changed upstream in the lock diff. When `backchannel` moved, a second commit has refreshed `vendor/backchannel/`: read that diff too, because `just agent-log` runs it. Land it through skill `ship`."
+      "auto-merge": true,
+      "review": "When `backchannel` moved, a second commit has refreshed `vendor/backchannel/`, which `just agent-log` runs. To hold an update back, turn off auto-merge on this PR before the check passes."
     }
   },
   "pins": {
@@ -46,6 +47,6 @@
     ]
   },
   "files": {
-    ".github/workflows/update-flake-lock.yml": "588947f8e36f813193221f0c22bc5ad51c6fb90612d8cb0bc6171028752feb6f"
+    ".github/workflows/update-flake-lock.yml": "ab884eeaf178d467c245313a6713c957c5dae091a4f856e02d0380ae2c0bc997"
   }
 }

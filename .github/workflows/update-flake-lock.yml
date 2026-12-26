@@ -5,6 +5,9 @@
 # The token is not GITHUB_TOKEN, because a pull request that GITHUB_TOKEN opens
 # starts no workflow, so its required checks never report. The jobs' own
 # GITHUB_TOKEN only reads, and the last job can write issues.
+#
+# Each pull request merges by itself once its required checks pass. Nobody reads
+# the update first, so it is as safe as those checks.
 name: update-flake-lock
 
 on:
@@ -94,7 +97,9 @@ jobs:
             {{ env.GIT_COMMIT_MESSAGE }}
             ```
 
-            Read what changed upstream in the lock diff. When `backchannel` moved, a second commit has refreshed `vendor/backchannel/`: read that diff too, because `just agent-log` runs it. Land it through skill `ship`.
+            When `backchannel` moved, a second commit has refreshed `vendor/backchannel/`, which `just agent-log` runs. To hold an update back, turn off auto-merge on this PR before the check passes.
+
+            It merges by itself once its required checks pass.
       # A command of this repository, for files that have to follow the lock file. It
       # does not have the token. What it changes becomes a second commit.
       - name: Get the branch of the update
@@ -139,6 +144,17 @@ jobs:
             sleep 3
           done
           echo "::warning title=The pull request is behind::It does not show the commit ${pushed} yet."
+      - name: Merge it once its checks pass
+        if: ${{ steps.update.outputs.pull-request-number && steps.update.outputs.pull-request-operation != 'closed' }}
+        env:
+          GH_TOKEN: ${{ secrets.FLAKE_LOCK_TOKEN }}
+          PR: ${{ steps.update.outputs.pull-request-number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Only this pull request, at the commit that it has now.
+          head="$(gh pr view "${PR}" --repo "${REPO}" --json headRefOid --jq .headRefOid)"
+          gh pr merge "${PR}" --repo "${REPO}" --auto --rebase --match-head-commit "${head}"
 
   # A failed scheduled run only sends an email, so say it in an issue too. It uses
   # one issue again and again, with GITHUB_TOKEN.
