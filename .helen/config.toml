@@ -31,8 +31,10 @@ workflows = ["update-flake-lock"]
 
 [actions.update-flake-lock]
 base = "experimental"
+# `vendor/backchannel/` has to match the commit that flake.lock pins.
+after-update = "python3 scripts/vendor_backchannel.py"
 review = """
-Read what changed upstream in the lock diff. When `backchannel` moved, `just check` fails until `just vendor-backchannel` has refreshed `vendor/backchannel/`: run it on this branch, and commit the result. Land it through skill `ship`."""
+Read what changed upstream in the lock diff. When `backchannel` moved, a second commit has refreshed `vendor/backchannel/`: read that diff too, because `just agent-log` runs it. Land it through skill `ship`."""
 
 [templates]
 files = ["pull-request", "bug-report", "issue-config"]
@@ -77,9 +79,12 @@ links = """
   about: Describe a harness that has no mapping yet (use the Harness report form)."""
 
 [hooks]
-scripts = ["git-guard"]
+scripts = ["git-guard", "session-start"]
 
 [hooks.git-guard]
 trunks = "main experimental"
+
+[hooks.session-start]
+trunk = "experimental"
 
 # No [rules]: ZCode does not read rule files, and `just self-check` fails on a gap.

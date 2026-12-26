@@ -94,7 +94,51 @@ jobs:
             {{ env.GIT_COMMIT_MESSAGE }}
             ```
 
-            Read what changed upstream in the lock diff. When `backchannel` moved, `just check` fails until `just vendor-backchannel` has refreshed `vendor/backchannel/`: run it on this branch, and commit the result. Land it through skill `ship`.
+            Read what changed upstream in the lock diff. When `backchannel` moved, a second commit has refreshed `vendor/backchannel/`: read that diff too, because `just agent-log` runs it. Land it through skill `ship`.
+      # A command of this repository, for files that have to follow the lock file. It
+      # does not have the token. What it changes becomes a second commit.
+      - name: Get the branch of the update
+        if: ${{ steps.update.outputs.pull-request-number && steps.update.outputs.pull-request-operation != 'closed' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 'update-flake-lock${{ strategy.job-total > 1 && matrix.flake != ''.'' && format(''-{0}'', matrix.flake) || '''' }}'
+          persist-credentials: false
+      - name: Finish the update
+        if: ${{ steps.update.outputs.pull-request-number && steps.update.outputs.pull-request-operation != 'closed' }}
+        env:
+          FLAKE: ${{ matrix.flake }}
+        run: |
+          set -euo pipefail
+          python3 scripts/vendor_backchannel.py
+      - name: Push what that changed
+        if: ${{ steps.update.outputs.pull-request-number && steps.update.outputs.pull-request-operation != 'closed' }}
+        env:
+          GH_TOKEN: ${{ secrets.FLAKE_LOCK_TOKEN }}
+          PR: ${{ steps.update.outputs.pull-request-number }}
+          REPO: ${{ github.repository }}
+          BRANCH: 'update-flake-lock${{ strategy.job-total > 1 && matrix.flake != ''.'' && format(''-{0}'', matrix.flake) || '''' }}'
+        run: |
+          set -euo pipefail
+          if [[ -z "$(git status --porcelain)" ]]; then
+            echo "It changed nothing."
+            exit 0
+          fi
+          export GIT_AUTHOR_NAME="github-actions[bot]" GIT_COMMITTER_NAME="github-actions[bot]"
+          export GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_COMMITTER_EMAIL="${GIT_AUTHOR_EMAIL}"
+          git add -A
+          git -c core.hooksPath=/dev/null commit -q -m "chore: finish the update of the flake inputs"
+          git -c core.hooksPath=/dev/null -c credential.helper= \
+            -c credential.helper='!gh auth git-credential' \
+            push -q "https://github.com/${REPO}" "HEAD:refs/heads/${BRANCH}"
+          # What comes next reads the pull request, which can be a moment behind.
+          pushed="$(git rev-parse HEAD)"
+          for _ in {1..10}; do
+            now="$(gh pr view "${PR}" --repo "${REPO}" --json headRefOid --jq .headRefOid)"
+            if [[ "${now}" == "${pushed}" ]]; then exit 0; fi
+            sleep 3
+          done
+          echo "::warning title=The pull request is behind::It does not show the commit ${pushed} yet."
 
   # A failed scheduled run only sends an email, so say it in an issue too. It uses
   # one issue again and again, with GITHUB_TOKEN.
