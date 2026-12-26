@@ -177,7 +177,7 @@ exit status separately, or use `set -o pipefail`.
 | `handoff` | ending a session with a PR whose body is the handoff note |
 | `guards-without-hooks` | asking the git guard about a command, in a harness that does not run the hooks |
 
-`use-a-worktree`, `propose-issue`, `boyscouting`, `investigate-bug`, `handoff`, `plain-prose`, `docs-sync`, `guards-without-hooks`, and `ship` are links to copies of
+`use-a-worktree`, `propose-issue`, `boyscouting`, `investigate-bug`, `handoff`, `plain-prose`, `docs-sync`, `guards-without-hooks`, `record-a-lesson`, and `ship` are links to copies of
 [helen](https://github.com/NireBryce/helen)'s skills in `.helen/skills/remote/`. Do not edit
 a copy: `just helen-check` fails on it. Put what is true only here in
 `.helen/skills/extensions/<name>.md`, which the skill's first step reads.
