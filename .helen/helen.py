@@ -1418,11 +1418,19 @@ class Plan:
         """What to say when Dependabot changes the same versions."""
         for name in ("dependabot.yml", "dependabot.yaml"):
             path = self.managed.target.top / ".github" / name
-            if self.managed.pins and path.is_file() \
-                    and "github-actions" in path.read_text():
-                return ["Dependabot changes the versions of actions too (.github/"
-                        f"{name}), and `check` fails on its pull requests. Take "
-                        "github-actions out of it, or set `pins = false`"]
+            text = path.read_text() if path.is_file() else ""
+            if "github-actions" not in text:
+                continue
+            problem = (f"Dependabot changes the versions of actions too (.github/{name}"
+                       "), and `check` fails on its pull requests. ")
+            # With no pins it can keep every workflow but the ones that sync writes.
+            left = [shown for shown in map(self.shown, self.texts) if shown not in text]
+            if self.managed.pins:
+                return [problem
+                        + "Take github-actions out of it, or set `pins = false`"]
+            if left:
+                return [problem + "There, add " + " and ".join(
+                    f'"{shown}"' for shown in left) + " to `exclude-paths`"]
         return []
 
 
