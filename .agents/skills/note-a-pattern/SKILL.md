@@ -34,4 +34,4 @@ linked from where it is enforced. The page indexes; it does not restate.
   recovery is not written down anywhere, and it looks repeatable — one line
   proposing it for `wiki/patterns.md`.
 - Does not flag: you hit a tool bug and worked around it — that is a lesson
-  row via `record-a-lesson`, not a pattern.
+  (skill `record-a-lesson`), not a pattern.
