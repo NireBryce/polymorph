@@ -178,6 +178,7 @@ Every flag is in the [CLI reference](docs/cli.md).
 | `manage adopt` | Move agent files at rest into the basecamp store and symlink them back. |
 | `manage validate` | Check one mapping file against schema 1. |
 | `manage conformance` | Replay the shipped fixtures through the adapter. |
+| `manage scenarios` | Replay the repo's own hook scenarios against its hook scripts. |
 
 **Equipping a harness that arrives in the repo**
 
@@ -192,6 +193,7 @@ Every flag is in the [CLI reference](docs/cli.md).
 | Command | What it does |
 |---|---|
 | `adapter` | The runtime shim a generated config calls: translates a native hook payload, runs your script, translates the answer back. |
+| `record-skill-load` | The recorder a generated config calls when `skill_log` is set: appends one line for each skill a harness loads. |
 
 **Adding support for a harness**
 

@@ -63,7 +63,7 @@ def _parser() -> argparse.ArgumentParser:
     adapter_parser.add_argument("--trust-dir", action="append", default=[], help="additional directory mappings may be loaded from; repeatable")
     adapter_parser.add_argument("--repo", default=None, help="repository root (default: the nearest directory above the working directory with .agents/)")
     adapter_parser.add_argument("--timeout", type=float, default=None,
-                   help="seconds before the hook is killed (default 60); a killed hook is NOT checked, never a deny")
+                   help="seconds before the hook is killed (default 60); a killed hook blocks the call, unless --fail-open")
     adapter_parser.add_argument("--fail-open", action="store_true",
                    help="on an adapter or hook fault, let the call run with a NOT-checked message (default: block it)")
     adapter_parser.add_argument("script", nargs="+", help="after `--`: hook script (and args)")

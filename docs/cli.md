@@ -296,13 +296,13 @@ git yourself — polymorph never edits `.gitignore`.
 ## `adapter`
 
 ```
-polymorph adapter --harness NAME [--mappings DIR] [--trust-dir DIR ...] [--timeout S] [--fail-open] -- SCRIPT
+polymorph adapter --harness NAME [--mappings DIR] [--trust-dir DIR ...] [--repo DIR] [--timeout S] [--fail-open] -- SCRIPT
 ```
 
 The runtime shim. Generated configs call it; you rarely do, except to test by hand.
 Reads the harness's JSON payload on stdin, runs SCRIPT (which must be a file under the
-repo's `.agents/hooks/`; the repo is the nearest ancestor of the working directory with an
-`.agents/` folder), and writes the harness-shaped answer to stdout/stderr and exits with
+repo's `.agents/hooks/`; the repo is `--repo`, or the nearest ancestor of the working
+directory with an `.agents/` folder), and writes the harness-shaped answer to stdout/stderr and exits with
 its exit code. `--timeout S` kills the hook after S seconds (default 60); a killed or mis-used adapter
 lands in the same fault path as every other fault -- a usage error, an invalid mapping, or
 a timeout. By default a fault blocks the call (`polymorph adapter: this tool call was BLOCKED
