@@ -173,9 +173,10 @@ exit status separately, or use `set -o pipefail`.
 | `promote-to-main` | bringing `experimental` to `main` with the usage reference, man page, and docs true |
 | `note-a-pattern` | proposing a development pattern for the wiki when you notice one |
 | `boyscouting` | small, local fixes in a file you are already changing, in the same commit |
+| `plain-prose` | text that is easy to read: before you commit what you wrote, or when asked to rewrite |
 | `handoff` | ending a session with a PR whose body is the handoff note |
 
-`use-a-worktree`, `propose-issue`, `boyscouting`, `investigate-bug`, `handoff`, `docs-sync`, and `ship` are links to copies of
+`use-a-worktree`, `propose-issue`, `boyscouting`, `investigate-bug`, `handoff`, `plain-prose`, `docs-sync`, and `ship` are links to copies of
 [helen](https://github.com/NireBryce/helen)'s skills in `.helen/skills/remote/`. Do not edit
 a copy: `just helen-check` fails on it. Put what is true only here in
 `.helen/skills/extensions/<name>.md`, which the skill's first step reads.
@@ -214,6 +215,8 @@ Oxford comma: "skills, rules, and hooks". This applies to everything you
 write here: this file, skills, docs, the wiki, code comments, commit
 messages, and PR bodies.
 
+- Follow skill `plain-prose` before you commit or send text that you wrote. It
+  has the steps for a read-through, which no check does for you.
 - Lead with the instruction or fact, then give the reason in one sentence.
   A reader who knows why can handle the case the rule didn't anticipate.
 - Use imperatives for instructions and plain declaratives for facts. Define
