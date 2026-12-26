@@ -6,7 +6,9 @@
       "update-flake-lock"
     ],
     "update-flake-lock": {
-      "base": "experimental",
+      "base": "claude/happy-cray-871pgb-test",
+      "branch": "claude/happy-cray-871pgb-test-lock",
+      "issue-title": "TEST of update-flake-lock, to be closed",
       "after-update": "python3 scripts/vendor_backchannel.py",
       "review": "Read what changed upstream in the lock diff. When `backchannel` moved, a second commit has refreshed `vendor/backchannel/`: read that diff too, because `just agent-log` runs it. Land it through skill `ship`."
     }
@@ -46,6 +48,6 @@
     ]
   },
   "files": {
-    ".github/workflows/update-flake-lock.yml": "588947f8e36f813193221f0c22bc5ad51c6fb90612d8cb0bc6171028752feb6f"
+    ".github/workflows/update-flake-lock.yml": "4e3d2c3929fd24d19483ac0bedc18b4674e7ac2e43f4a0315092a26c025ae7fb"
   }
 }

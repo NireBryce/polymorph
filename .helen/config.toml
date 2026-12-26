@@ -30,7 +30,9 @@ remove-worktree = true
 workflows = ["update-flake-lock"]
 
 [actions.update-flake-lock]
-base = "experimental"
+base = "claude/happy-cray-871pgb-test"
+branch = "claude/happy-cray-871pgb-test-lock"
+issue-title = "TEST of update-flake-lock, to be closed"
 # `vendor/backchannel/` has to match the commit that flake.lock pins.
 after-update = "python3 scripts/vendor_backchannel.py"
 review = """

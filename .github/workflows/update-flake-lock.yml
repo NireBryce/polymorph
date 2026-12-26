@@ -74,17 +74,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 'experimental'
+          ref: 'claude/happy-cray-871pgb-test'
           persist-credentials: false
       - uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # 2026-11-16
       - uses: DeterminateSystems/update-flake-lock@a6b01882e9290a55d390f352ff11664ceea1661a # 2026-11-04
         id: update
         with:
           token: ${{ secrets.FLAKE_LOCK_TOKEN }}
-          base: 'experimental'
+          base: 'claude/happy-cray-871pgb-test'
           # With one flake the name is the setting. With more, each but the one at
           # the top of the repository adds its directory.
-          branch: update-flake-lock${{ strategy.job-total > 1 && matrix.flake != '.' && format('-{0}', matrix.flake) || '' }}
+          branch: claude/happy-cray-871pgb-test-lock${{ strategy.job-total > 1 && matrix.flake != '.' && format('-{0}', matrix.flake) || '' }}
           path-to-flake-dir: ${{ matrix.flake }}
           pr-title: "chore: update ${{ strategy.job-total > 1 && matrix.flake != '.' && format('{0}/', matrix.flake) || '' }}flake.lock"
           pr-body: |
@@ -101,7 +101,7 @@ jobs:
         if: ${{ steps.update.outputs.pull-request-number && steps.update.outputs.pull-request-operation != 'closed' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 'update-flake-lock${{ strategy.job-total > 1 && matrix.flake != ''.'' && format(''-{0}'', matrix.flake) || '''' }}'
+          ref: 'claude/happy-cray-871pgb-test-lock${{ strategy.job-total > 1 && matrix.flake != ''.'' && format(''-{0}'', matrix.flake) || '''' }}'
           persist-credentials: false
       - name: Finish the update
         if: ${{ steps.update.outputs.pull-request-number && steps.update.outputs.pull-request-operation != 'closed' }}
@@ -116,7 +116,7 @@ jobs:
           GH_TOKEN: ${{ secrets.FLAKE_LOCK_TOKEN }}
           PR: ${{ steps.update.outputs.pull-request-number }}
           REPO: ${{ github.repository }}
-          BRANCH: 'update-flake-lock${{ strategy.job-total > 1 && matrix.flake != ''.'' && format(''-{0}'', matrix.flake) || '''' }}'
+          BRANCH: 'claude/happy-cray-871pgb-test-lock${{ strategy.job-total > 1 && matrix.flake != ''.'' && format(''-{0}'', matrix.flake) || '''' }}'
         run: |
           set -euo pipefail
           if [[ -z "$(git status --porcelain)" ]]; then
@@ -155,7 +155,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           STATE: ${{ needs.token.outputs.state }}
           EXPIRY: ${{ needs.token.outputs.expiry }}
-          TITLE: 'update-flake-lock needs attention'
+          TITLE: 'TEST of update-flake-lock, to be closed'
         run: |
           set -uo pipefail
           case "${STATE}" in

@@ -20,9 +20,8 @@ A repository's own conventions live in `REPO_ROOT/.agent-log.toml` (or the file 
 with --config), never in this code: `archive_dir` (default `agent-log`), the
 `sensitive_words` that hold a line to the strict grammar (default: the list below), and
 an `identity_hint` added to the message when a line names the git user. Unknown keys
-are errors. The file is data: its words are matched literally, never run. Nothing points
-at a line number: an entry carries an `id` set when it was written, and flags, claims and
-`read` use that.
+are errors. The file is data: its words are matched literally, never run. Nothing points at a line number: an
+entry carries an `id` set when it was written, and flags, claims and `read` use that.
 style-guide.md in the backchannel repository (github.com/NireBryce/backchannel), next to
 this file there, says how to write entries and how to undo all of this.
 
@@ -99,15 +98,12 @@ LINE_RULES = [
     ("a long hex string (a sha goes in sha=)", re.compile(r"(?<![0-9A-Za-z])[0-9a-fA-F]{16,}(?![0-9A-Za-z])")),
     ("a UUID", re.compile(r"(?<![0-9A-Za-z])[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")),
     ("a URL with credentials", re.compile(r"://[^/\s]*@")),
-    # /root/ only where an absolute path starts (or as macOS's /var/root/): web/root/x is a repo path
-    ("a home directory path", re.compile(
-        r"/home/|/Users/|(?<![A-Za-z0-9._-])/root/|/var/root/|[A-Za-z]:\\Users\\")),
+    ("a home directory path", re.compile(r"/home/|/Users/|/root/|[A-Za-z]:\\Users\\")),
 ]
 ALNUM_RUN = re.compile(r"[A-Za-z0-9+=/]{24,}")
 
 # Rules on the text field only.
-# auth, but not author or authored: authorize and authorise still count
-KEY_VALUE = re.compile(r"(?i)\b\w*(key|token|secret|passw|credential|auth(?!or(?!i[sz]))|bearer)\w*\s*[=:]\s*\S")
+KEY_VALUE = re.compile(r"(?i)\b\w*(key|token|secret|passw|credential|auth|bearer)\w*\s*[=:]\s*\S")
 CODE_CHARS = re.compile(r"[`]|\$\(|\$\{")
 INJECTION = re.compile(
     r"(?i)(ignore (all |any |previous|prior|the above)|disregard|system prompt|instructions? (say|from|above)"
@@ -118,7 +114,7 @@ DEFAULT_SENSITIVE_WORDS = ("sops", "secret", "secrets", "vault", "credential", "
 CONFIG_WORD = re.compile(r"[a-z][a-z0-9-]{0,39}")
 MAX_IDENTITY_HINT = 60
 STRICT_TEXT = re.compile(rf"^[A-Za-z .,-]{{1,{STRICT_MAX_TEXT}}}$")
-SECRET_ENV_NAME = re.compile(r"(?i)(key|token|secret|passw|cred|auth(?!or(?!i[sz]))|sops)")   # not GIT_AUTHOR_*
+SECRET_ENV_NAME = re.compile(r"(?i)(key|token|secret|passw|cred|auth|sops)")
 
 
 class UsageError(Exception):
@@ -578,14 +574,9 @@ def command_read(args) -> int:
         return 0
     already_archived = archived_ids(archive_dir)
     if args.archive:
-        # the archived copy wins over the live one: the same entry once, and redacted if it was. It takes
-        # the live copy's place, so entries written in the same minute keep the order they were written in.
-        archived_by_id = {match["id"]: line for line in archive_lines if (match := parse_entry(line))}
-        live_ids = {match["id"] for line in live_lines if (match := parse_entry(line))}
-        shown_lines = [archived_by_id.get(match["id"], line) if (match := parse_entry(line)) else line
-                       for line in live_lines]
-        shown_lines += [line for line in archive_lines
-                        if not (match := parse_entry(line)) or match["id"] not in live_ids]
+        # the archived copy wins over the live one: the same entry once, and redacted if it was
+        shown_lines = archive_lines + [line for line in live_lines
+                                       if not parse_entry(line) or parse_entry(line)["id"] not in already_archived]
     else:
         closed_by = closing_entry_ids(readable_entries(all_lines))
 
@@ -695,7 +686,7 @@ def command_prune(args) -> int:
 
 
 def flag_dir_of(args) -> Path:
-    return archive_dir_of(args) / FLAGS_SUBDIR
+    return (archive_dir_of(args)) / FLAGS_SUBDIR
 
 
 def checked_id(value: str) -> str:
