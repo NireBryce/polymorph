@@ -128,7 +128,7 @@ polymorph adapter --harness HARNESS [--mappings MAPPINGS] [--trust-dir TRUST_DIR
 | `--mappings MAPPINGS` | directory of mappings to load; must be trusted (see --trust-dir) |
 | `--trust-dir TRUST_DIR` | additional directory mappings may be loaded from; repeatable |
 | `--repo REPO` | repository root (default: the nearest directory above the working directory with .agents/) |
-| `--timeout TIMEOUT` | seconds before the hook is killed (default 60); a killed hook is NOT checked, never a deny |
+| `--timeout TIMEOUT` | seconds before the hook is killed (default 60); a killed hook blocks the call, unless --fail-open |
 | `--fail-open` | on an adapter or hook fault, let the call run with a NOT-checked message (default: block it) |
 
 ## polymorph record-skill-load
