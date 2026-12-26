@@ -147,9 +147,9 @@ exit status separately, or use `set -o pipefail`.
 | `tests/` | `test_*.py` unit tests, `fixture_repo/` a sample agent config, `docs.py` the doc checks, `hooks/test_guards.py` the hook fixtures (`just guards-test`; not under `just test`) |
 | `docs/` | `SPEC.md` (contract), `cli.md`, notes on observed harnesses |
 | `wiki/` | `agents-lessons-learned.md` (mistakes, one line each, with its Home), `patterns.md` (how the repo is developed with agents), `code-style.md`, `risk-and-impact.md` (the 1-10 scale every PR body and change-proposing issue ends with), `behavior-NAME.md` (what a harness reads and how its hooks behave, gathered before its modules are written), and `agent-log/BRANCH.log` (the committed archive of the agent log, written by `just agent-log archive`) |
-| `.helen/` | skills shared with other repos: `config.toml` lists them, `skills/extensions/` holds what is true only here |
-| `.github/` | CI (`check.yml` runs `just preflight`), PR and issue templates |
-| `.agents/settings.json`, `.agents/hooks/` | this repo's own Claude Code settings (`.claude/settings.json` links to it): the trailer, `skillOverrides` turning off Claude Code's built-in `ship-local` so the repo's `ship` is listed, and two hooks: `session-start.sh` (branch, worktree, dirty count; sets `core.hooksPath`) and `git-guard-pretooluse.sh` (denies a destructive git command on a dirty tree, asks on force push, `branch -D`, `stash drop`, and the like). Both ported from NireBryce/nixos-configs; fixes go upstream too |
+| `.helen/` | what is shared with other repos: `config.toml` lists the skills, and has a table each for `actions`, `templates`, and `hooks`; `skills/extensions/` holds what is true only here |
+| `.github/` | CI (`check.yml` runs `just preflight`), the weekly `flake.lock` PR (`update-flake-lock.yml`), PR and issue templates. helen writes the updater, the PR template, `bug_report.yml`, and `config.yml`; `harness-report.yml` is this repo's own |
+| `.agents/settings.json`, `.agents/hooks/` | this repo's own Claude Code settings (`.claude/settings.json` links to it): the trailer, `skillOverrides` turning off Claude Code's built-in `ship-local` so the repo's `ship` is listed, and two hooks: `session-start.sh` (branch, worktree, dirty count; sets `core.hooksPath`) and `git-guard-pretooluse.sh` (denies a destructive git command on a dirty tree, asks on force push, `branch -D`, `stash drop`, and the like). The first is ported from NireBryce/nixos-configs, and fixes go there too. helen writes the second and its helpers `heredoc_data.py` and `shell_vars.py`, so a fix goes to helen |
 | `.githooks/` | pre-commit (docs, lint, faces, one-letter names) and commit-msg (Claude trailer, faces); `just install-hooks` or the SessionStart hook wires them |
 
 ## Skills
@@ -179,6 +179,10 @@ exit status separately, or use `set -o pipefail`.
 [helen](https://github.com/NireBryce/helen)'s skills in `.helen/skills/remote/`. Do not edit
 a copy: `just helen-check` fails on it. Put what is true only here in
 `.helen/skills/extensions/<name>.md`, which the skill's first step reads.
+
+helen also writes the files that `.helen/*-lock.json` list. `just helen-check` fails on an
+edit to one. Change `.helen/config.toml`, run `just helen <table> compare`, and then `just
+helen <table> sync`, where `<table>` is `actions`, `templates`, or `hooks`.
 
 ## Before calling it done
 

@@ -1,0 +1,50 @@
+{
+  "source": "helen",
+  "commit": "036c7a7d7afa9084178d96395fb7e7ca59e374671ae97c1217e1626a30f977c7",
+  "config": {
+    "workflows": [
+      "update-flake-lock"
+    ],
+    "update-flake-lock": {
+      "base": "experimental",
+      "review": "Read what changed upstream in the lock diff. When `backchannel` moved, `just check` fails until `just vendor-backchannel` has refreshed `vendor/backchannel/`: run it on this branch, and commit the result. Land it through skill `ship`."
+    }
+  },
+  "pins": {
+    "actions/checkout": [
+      "3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "v7.0.1"
+    ],
+    "actions/setup-python": [
+      "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+      "v7.1.0"
+    ],
+    "actions/configure-pages": [
+      "983d7736d9b0ae728b81ab479565c72886d7745b",
+      "v5.0.0"
+    ],
+    "actions/upload-pages-artifact": [
+      "56afc609e74202658d3ffba0e8f6dda462b719fa",
+      "v3.0.1"
+    ],
+    "actions/deploy-pages": [
+      "d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e",
+      "v4.0.5"
+    ],
+    "cachix/install-nix-action": [
+      "3dc140bfc76c49fbd4dd958429132e3746bcb086",
+      "v31.11.5"
+    ],
+    "DeterminateSystems/nix-installer-action": [
+      "2559b44fed7d4fc978e8dd0e379661afb8b73590",
+      "2026-11-16"
+    ],
+    "DeterminateSystems/update-flake-lock": [
+      "a6b01882e9290a55d390f352ff11664ceea1661a",
+      "2026-11-04"
+    ]
+  },
+  "files": {
+    ".github/workflows/update-flake-lock.yml": "ca5de734f9cb97f7e5a38a54bcae2dfdc36adc9c27ea25b38d634f5392bc0698"
+  }
+}

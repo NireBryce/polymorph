@@ -1,0 +1,39 @@
+{
+  "source": "helen",
+  "commit": "036c7a7d7afa9084178d96395fb7e7ca59e374671ae97c1217e1626a30f977c7",
+  "config": {
+    "files": [
+      "pull-request",
+      "bug-report",
+      "issue-config"
+    ],
+    "pull-request": {
+      "verified": "Which rung: unit tests (`just test`), ran the CLI, or ran in a live\nharness. CI runs `just preflight`; say here what CI cannot see.",
+      "risk": "wiki/risk-and-impact.md"
+    },
+    "bug-report": {
+      "description": "polymorph writes a wrong config, translates a hook payload wrongly, or a check gives a wrong finding.",
+      "notice": "polymorph is experimental and unvetted. Redact home directories, usernames, repo names and tokens before posting; do not attach a `--full` discovery log.",
+      "stages": [
+        "unit test or fixture replay",
+        "ran a polymorph command and read the output",
+        "saw it in a live harness session",
+        "docs are wrong (nothing was run)"
+      ],
+      "stages-note": "The repo's rungs, from weakest to strongest evidence: unit tests, a polymorph command whose output you read, a live harness session. \"Docs are wrong\" covers a report where nothing was run.",
+      "what": "Actual behavior, expected behavior, and the exact command that shows it.",
+      "output": "The full output of the command that shows it, plus a minimal `.agents/settings.json` and mapping that reproduce it. Redact anything secret-shaped.",
+      "risk": "wiki/risk-and-impact.md",
+      "fields": "- type: input\n  id: version\n  attributes:\n    label: polymorph version or commit\n    description: The commit hash (`git rev-parse HEAD`) or the release you installed, and the Python version.\n  validations:\n    required: true\n- type: input\n  id: harness\n  attributes:\n    label: Harness and version\n    description: Which mapping is involved (for example `zcode`), and the harness version."
+    },
+    "issue-config": {
+      "links": "- name: Report a harness's hook support\n  url: https://github.com/NireBryce/polymorph/issues/new?template=harness-report.yml\n  about: Describe a harness that has no mapping yet (use the Harness report form)."
+    }
+  },
+  "pins": {},
+  "files": {
+    ".github/ISSUE_TEMPLATE/bug_report.yml": "4179e035b5bdb50930e00270963358ea0c3eb5cfb98126c112dd25112a05966c",
+    ".github/ISSUE_TEMPLATE/config.yml": "6acf3500a6864cd445469dcc7a3daffb8231153e79b91a7e5047fdb919414f70",
+    ".github/PULL_REQUEST_TEMPLATE.md": "2ecabe661bbc85460a27b081e97466e826873835d51b6b04d05d64cd168cdbe8"
+  }
+}

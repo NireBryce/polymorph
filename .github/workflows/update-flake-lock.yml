@@ -1,0 +1,132 @@
+# Written by `helen.py actions sync` from helen, by [actions] in helen's
+# config.toml. Change it there: `helen.py check` fails on an edit here.
+# Opens one pull request for each flake.lock when its inputs have updates.
+#
+# The token is not GITHUB_TOKEN, because a pull request that GITHUB_TOKEN opens
+# starts no workflow, so its required checks never report. The jobs' own
+# GITHUB_TOKEN only reads, and the last job can write issues.
+name: update-flake-lock
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 9 * * 1' # UTC
+
+permissions: {}
+
+jobs:
+  token:
+    runs-on: ubuntu-latest
+    outputs:
+      state: ${{ steps.token.outputs.state }}
+      expiry: ${{ steps.token.outputs.expiry }}
+    steps:
+      - name: Check that the token works, and when it expires
+        id: token
+        env:
+          TOKEN: ${{ secrets.FLAKE_LOCK_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          if [[ -z "${TOKEN}" ]]; then
+            echo "::error title=FLAKE_LOCK_TOKEN is missing::Add it as an Actions secret: a fine-grained token for ${REPO} with Contents and Pull requests read and write."
+            echo "state=missing" >> "${GITHUB_OUTPUT}"
+            exit 1
+          fi
+          # A public repository answers every live token, so this does not show
+          # that the token can write here.
+          headers="$(curl -sS -D - -o /dev/null -H "Authorization: Bearer ${TOKEN}" \
+            -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${REPO}")"
+          status="$(printf '%s' "${headers}" | awk '/^HTTP/{code=$2} END{print code}')"
+          if [[ "${status}" != "200" ]]; then
+            echo "::error title=FLAKE_LOCK_TOKEN was refused::GitHub answered HTTP ${status}. It has expired or was revoked."
+            echo "state=refused" >> "${GITHUB_OUTPUT}"
+            exit 1
+          fi
+          expiry="$(printf '%s' "${headers}" | tr -d '\r' \
+            | awk -F': ' 'tolower($1)=="github-authentication-token-expiration"{print $2}')"
+          # GitHub names no date for a token that does not expire.
+          if [[ -z "${expiry}" ]] || ! until="$(date -u -d "${expiry}" +%s 2>/dev/null)"; then
+            echo "::notice title=FLAKE_LOCK_TOKEN has no known expiry::It works, and this run cannot tell when it stops."
+            echo "state=ok" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          days=$(( (until - $(date -u +%s)) / 86400 ))
+          echo "FLAKE_LOCK_TOKEN expires ${expiry} (${days} days)"
+          echo "expiry=${expiry}" >> "${GITHUB_OUTPUT}"
+          # A weekly run has four chances to say it in 30 days.
+          if (( days <= 30 )); then
+            echo "::warning title=FLAKE_LOCK_TOKEN expires in ${days} days::Replace it before ${expiry}, or the updates stop."
+            echo "state=expiring" >> "${GITHUB_OUTPUT}"
+          else
+            echo "state=ok" >> "${GITHUB_OUTPUT}"
+          fi
+
+  update:
+    needs: token
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        flake: ["."]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 'experimental'
+          persist-credentials: false
+      - uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # 2026-11-16
+      - uses: DeterminateSystems/update-flake-lock@a6b01882e9290a55d390f352ff11664ceea1661a # 2026-11-04
+        id: update
+        with:
+          token: ${{ secrets.FLAKE_LOCK_TOKEN }}
+          base: 'experimental'
+          # With one flake the name is the setting. With more, each but the one at
+          # the top of the repository adds its directory.
+          branch: update-flake-lock${{ strategy.job-total > 1 && matrix.flake != '.' && format('-{0}', matrix.flake) || '' }}
+          path-to-flake-dir: ${{ matrix.flake }}
+          pr-title: "chore: update ${{ strategy.job-total > 1 && matrix.flake != '.' && format('{0}/', matrix.flake) || '' }}flake.lock"
+          pr-body: |
+            `nix flake update` of `${{ matrix.flake }}/flake.lock`, made by the workflow `update-flake-lock`.
+
+            ```
+            {{ env.GIT_COMMIT_MESSAGE }}
+            ```
+
+            Read what changed upstream in the lock diff. When `backchannel` moved, `just check` fails until `just vendor-backchannel` has refreshed `vendor/backchannel/`: run it on this branch, and commit the result. Land it through skill `ship`.
+
+  # A failed scheduled run only sends an email, so say it in an issue too. It uses
+  # one issue again and again, with GITHUB_TOKEN.
+  notice:
+    needs: [token, update]
+    if: ${{ always() && (contains(needs.*.result, 'failure') || needs.token.outputs.state == 'expiring') }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          STATE: ${{ needs.token.outputs.state }}
+          EXPIRY: ${{ needs.token.outputs.expiry }}
+          TITLE: 'update-flake-lock needs attention'
+        run: |
+          set -uo pipefail
+          case "${STATE}" in
+            expiring) body="FLAKE_LOCK_TOKEN expires ${EXPIRY}. Replace the secret before then, or the updates stop." ;;
+            missing)  body="The Actions secret FLAKE_LOCK_TOKEN does not exist, so no update can be opened. It is a fine-grained token for ${REPO} with Contents and Pull requests read and write." ;;
+            refused)  body="FLAKE_LOCK_TOKEN has expired or was revoked. Replace the secret." ;;
+            *)        body="The run failed after the check of the token. Read its log." ;;
+          esac
+          body="${body}
+
+          Run: ${RUN_URL}"
+          existing="$(gh issue list --repo "${REPO}" --state open \
+            --search "\"${TITLE}\" in:title" --limit 1 --json number --jq '.[0].number')"
+          if [[ -n "${existing}" ]]; then
+            gh issue comment "${existing}" --repo "${REPO}" --body "${body}"
+          else
+            gh issue create --repo "${REPO}" --title "${TITLE}" --body "${body}"
+          fi
