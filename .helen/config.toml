@@ -33,8 +33,11 @@ workflows = ["update-flake-lock"]
 base = "experimental"
 # `vendor/backchannel/` has to match the commit that flake.lock pins.
 after-update = "python3 scripts/vendor_backchannel.py"
+# The user, 2026-12-26: lock PRs merge without a person. GitHub waits for the check
+# that the protection of `experimental` requires.
+auto-merge = true
 review = """
-Read what changed upstream in the lock diff. When `backchannel` moved, a second commit has refreshed `vendor/backchannel/`: read that diff too, because `just agent-log` runs it. Land it through skill `ship`."""
+When `backchannel` moved, a second commit has refreshed `vendor/backchannel/`, which `just agent-log` runs. To hold an update back, turn off auto-merge on this PR before the check passes."""
 
 [templates]
 files = ["pull-request", "bug-report", "issue-config"]
