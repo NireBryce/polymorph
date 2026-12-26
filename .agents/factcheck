@@ -1,0 +1,14 @@
+# factcheck (https://github.com/NireBryce/factcheck) checks the lessons page and
+# the citations of its numbers. CI runs these two checks and no other one.
+[plugins]
+bundled = ["lessons-index", "lesson-refs"]
+
+[lessons]
+page = "wiki/agents-lessons-learned.md"
+articles = "optional"
+check-home = true
+fields = ["Seen", "Home", "Enforced"]
+
+# The copies of helen's skills show invented lessons as examples.
+[lesson-refs]
+exclude = [".helen/skills/remote/**"]

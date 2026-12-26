@@ -390,7 +390,7 @@ class GitGuardPreToolUse(GuardCase):
                        cwd=self.repo())
 
     def test_inherited_git_dir_ignored(self):
-        # agent-lessons-learned §44: an inherited GIT_DIR retargets git. The hook
+        # An inherited GIT_DIR retargets git (a lesson from nixos-configs). The hook
         # clears it, so the status is the target repo's, not GIT_DIR's.
         clean, dirty = self.repo(), self.repo()
         (dirty / "tracked.txt").write_text("changed\n")

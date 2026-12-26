@@ -31,7 +31,7 @@ in the same change (skill `docs-sync`):
 | skill `docs-sync` | the row naming backchannel as the owner of the line format and guard rules |
 | `.polymorph/basecamp/AGENTS.md` | the "agent log is deactivated" hard rule (when active: "log your work"), the `just agent-log` command line, the `vendor/backchannel/` and `wiki/` architecture rows, the skills-table row |
 | `wiki/patterns.md` | the "shared log of what happened" row |
-| `wiki/agents-lessons-learned.md` | the rows naming backchannel's tests |
+| `wiki/agents-lessons-learned.md` | the lessons that name backchannel's tests |
 | `justfile` | the `agent-log`, `agent-log-check`, and `vendor-backchannel` recipes, and `agent-log-check` in `preflight` |
 | `tests/test_run_recipe.py` | the preflight dependency list |
 | `tests/test_vendor_backchannel.py` | the vendoring script, and the pin of `.agent-log.toml`'s archive path |
