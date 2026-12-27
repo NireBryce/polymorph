@@ -41,19 +41,18 @@ documentation. Write "unknown" instead of guessing.
 ## 2. Draft the mapping
 
 Fill in the schema 1 TOML from "Mapping file" in
-https://github.com/NireBryce/polymorph/blob/main/docs/SPEC.md (the repo is
-private while it is young; if you cannot read it, use the sketch in the
-issue form). Leave
-`verified` out entirely: its absence is what marks the draft unverified.
-Omit events or keys you do not know rather than guessing. Dotted paths and
-`{placeholder}` only; no code, no shell.
+https://github.com/NireBryce/polymorph/blob/main/docs/SPEC.md. If you cannot
+read it, use the sketch in the issue form. Leave `verified` out entirely: its
+absence is what marks the draft unverified. Omit events or keys you do not
+know rather than guessing. Dotted paths and `{placeholder}` only; no code, no
+shell.
 
 ## 3. Redact
 
-In the sample payload and answer, replace home directories, usernames,
-repo and host names, and anything that looks like a token or key with
-placeholders (`/home/USER`, `REPO`, `<redacted>`). Keep the field names and
-structure unchanged: they are the point. Check command text too.
+In the sample payload and answer, replace home directories, usernames, repo and
+host names, and anything that looks like a token or key with placeholders
+(`/home/USER`, `REPO`, `<redacted>`). Keep the field names and structure
+unchanged, because a mapping is written from them. Check command text too.
 
 ## 4. Show the user, then file
 

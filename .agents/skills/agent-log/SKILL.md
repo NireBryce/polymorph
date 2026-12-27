@@ -88,6 +88,8 @@ archived one goes through `flag` and `resolve --redact`.
 
 ## Dropped work
 
-Write `abandon`; the entries stay, which is the point. The next agent reads
-them to see what was tried. Archive them with another PR only if the record
-is worth keeping (backchannel's [style guide](https://github.com/NireBryce/backchannel/blob/main/style-guide.md), "Dropped work").
+Write `abandon`. The entries stay, so that the next agent can read what was
+tried. Archive them with another PR only if the record is worth keeping
+(backchannel's [style
+guide](https://github.com/NireBryce/backchannel/blob/main/style-guide.md),
+"Dropped work").

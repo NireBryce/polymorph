@@ -32,12 +32,12 @@ scanner is not vendored here; run it from a launchpad checkout.
    what CI, git hooks, or settings wire by path.
 2. Profile the target — for this repo: the basecamp store
    (`.polymorph/basecamp/`) holds canonical files and symlinks them to the
-   agent-facing paths; the checks are `just preflight`, and `just
-   self-check` fails on a new gap in this repo's own agent layout. Its agents
-   run in Claude Code and ZCode, which read `AGENTS.md` and the skills
-   through those symlinks. Its own hooks (`.agents/settings.json`,
-   `.agents/hooks/`) were ported from nixos-configs; `just guards-test`
-   holds their fixtures.
+   agent-facing paths; the checks are `just preflight`, and `just self-check`
+   fails on a new gap in this repo's own agent layout. Its agents run in
+   Claude Code and ZCode, which read `AGENTS.md` and the skills through those
+   symlinks. helen writes the hooks of this repo in `.agents/hooks/`, apart
+   from `session-start-extra`, so a fix to one goes to helen.
+   `just guards-test` runs their fixtures.
 3. Judge each candidate at the mechanism level — launchpad's generality test:
    restate the thing's purpose with every repo noun removed; what survives is
    the portable kernel. Group candidates by coupling (a skill and the check
@@ -46,7 +46,7 @@ scanner is not vendored here; run it from a launchpad checkout.
 4. Give each candidate a verdict — port / port, adapted / feature / later /
    skip — in a ranked report. **Stop for the user's pick before porting
    anything.**
-5. Port, don't copy: the rules below.
+5. Port each one by "Port rules" below.
 6. Say which rung each port reached (AGENTS.md: unit tests, ran the CLI,
    live harness).
 
@@ -54,15 +54,15 @@ scanner is not vendored here; run it from a launchpad checkout.
 
 - A ported content file lands in the store (`.polymorph/basecamp/...`), and
   the agent-facing symlink picks it up. Never create a second copy at a link
-  path; a link path is never a second copy.
-- What equip issues is what you ported, so re-earn the evidence here: a
-  ported hook needs a mapping with fixtures and `verified` text; a ported
-  skill or convention needs a check (`just docs`, `tests/docs.py`) or a test
-  that fails on the old behaviour.
+  path.
+- `polymorph equip` hands the port to other harnesses, so test it here first: a
+  ported hook needs a mapping with fixtures and `verified` text; a ported skill
+  or convention needs a check (`just docs`, `tests/docs.py`) or a test that
+  fails on the old behaviour.
 - Anything a port creates gets named through skill `name-a-thing`; if it is
   a concept, its decision goes in `docs/vocabulary.md`.
-- Edits to ported content flow back upstream as PRs against the source's
-  base file. Drift between the copy and its base is a bug, not a fork.
+- Edits to ported content flow back upstream as PRs against the source's base
+  file. A difference between the copy and its base is a bug.
 
 ## Port rules
 
@@ -72,8 +72,10 @@ Distilled from launchpad's skill, which is the full list:
   source.
 - Port couplings whole — a skill and the check that enforces it arrive
   together, or neither does.
-- Re-earn evidence in the target; evidence in the source does not transfer.
-- One layer is not enforcement: pair a git hook with a CI check.
+- Test the port here. A test that passed in the source repo does not show
+  that the port works.
+- Pair a git hook with a CI check, because a clone without the hook runs no
+  check.
 - CI runs the contributors' command, not a copy of its steps.
 - Hooks keep their decision form: a must-hold guard denies; an ask is a
   no-op under unattended modes.
