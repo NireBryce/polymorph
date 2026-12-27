@@ -11,8 +11,9 @@ A name such as `r` says nothing at the place where it is used, and can mean some
 in the next function. Use a name that says what the value is, such as `result` or `repo`.
 `_`, for a value that is not used, is allowed.
 
-Variables, parameters, `except ... as` names, functions, classes and `import ... as` names
-count. The script reads the syntax tree, so comments and strings do not.
+Variables, parameters, `except ... as` names, the names in the patterns of `match`,
+functions, classes and `import ... as` names count. The script reads the syntax tree, so
+comments and strings do not.
 
 The baseline is for files from before the check. It has a count for each of them, which can
 only become smaller: `check` also fails when a file has fewer names than its count, and
@@ -64,6 +65,10 @@ def find_sites(source):
             candidates = [(node.name, node.lineno)]
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             candidates = [(node.name, node.lineno)]
+        elif isinstance(node, (ast.MatchAs, ast.MatchStar)):
+            candidates = [(node.name, node.lineno)]
+        elif isinstance(node, ast.MatchMapping):
+            candidates = [(node.rest, node.lineno)]
         elif isinstance(node, ast.alias):
             candidates = [(node.asname, getattr(node, "lineno", 0))]
         else:

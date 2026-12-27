@@ -96,7 +96,10 @@ the session started in. Use its path as `<repo>` in every command below.
 
    Pass the same `--root` as in step 2. If you passed `<base>` there, add
    `--base <base>`, or `prune` compares with another branch and calls landed
-   work `NOT landed`. `prune` keeps a worktree with uncommitted changes or
+   work `NOT landed`. `prune` deletes the files that git ignores together with
+   the worktree, and names them in the list. Copy a file that you still need,
+   such as `.env`, before you pass `--yes`. `prune` keeps a worktree with
+   uncommitted changes or
    unlanded commits, and one touched in the last hour that has no commits. It
    also keeps a branch whose several commits landed as one squashed commit,
    because it compares commit by commit. Check that the work is in the base.

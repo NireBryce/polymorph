@@ -50,7 +50,8 @@ WITH_NAME = (re.compile(NAME + r",?\s+" + STEP),
 ALONE = re.compile(STEP + r"(?!\s+of\s+(?!(?:the|this)\s+(?:shared\s+)?skill\b))")
 HEADING = re.compile(r"#{2,4}\s+(?:Step\s+)?(\d+)(?:[.:)]|\s+[-\u2013\u2014])?\s+(.*)")
 ITEM = re.compile(r"(\d+)\.\s+(.*)")
-FENCE = re.compile(r"\s*(```|~~~)")
+# The rest of the line has no backtick. With one it is inline code, as in ```x```.
+FENCE = re.compile(r"\s*(`{3,}(?!.*`)|~{3,})")
 
 
 def without_code(text):
@@ -58,9 +59,10 @@ def without_code(text):
     fence, lines = "", []
     for line in text.splitlines():
         mark = FENCE.match(line)
-        if mark and fence in ("", mark[1]):
-            fence = "" if fence else mark[1]
-            line = ""
+        if mark and not fence:
+            fence, line = mark[1], ""
+        elif mark and mark[1].startswith(fence) and line.strip() == mark[1]:
+            fence = line = ""
         lines.append("" if fence or ALLOW_MARKER in line else line)
     return "\n".join(lines)
 

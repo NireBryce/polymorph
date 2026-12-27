@@ -44,7 +44,7 @@ def commits(rev_range):
     """(sha, subject, full message) for every commit in the range, merges
     included -- a merge commit on a PR branch is that PR's own too."""
     out = subprocess.run(
-        ["git", "log", "--format=%H%x00%s%x00%B%x1e", rev_range],
+        ["git", "log", "--no-show-signature", "--format=%H%x00%s%x00%B%x1e", rev_range],
         capture_output=True, text=True)
     if out.returncode != 0:
         sys.stderr.write(out.stderr)

@@ -1,6 +1,6 @@
 {
   "source": "helen",
-  "commit": "9b3807fabddd00ef6e6e3698e7bae378f325346305693c93a5a2720c50d86c6b",
+  "commit": "9710c551ec5cf9648da7efdd23823475dc2fbc8b45964fa0fb6cef0dafce78ec",
   "updated": "2026-12-27",
   "config": {
     "names": [
@@ -19,8 +19,8 @@
   "pins": {},
   "files": {
     ".agents/checks/no_faces.py": "a7811e4aa1a4ac86b720ef1bc957a636107a90d087a63213e94a0a47cf751e16",
-    ".agents/checks/short_names.py": "76bba2e72a1b2a7beed975e51598e56ed7dea4cf6c86267c065f45b6d8eb9e94",
-    ".agents/checks/step_refs.py": "ebd74098b00e7d84afb7e2c4a4360319a52b22b929227b7655afaa95b4438ce0",
-    ".agents/checks/check_trailers.py": "4f8f69dc83b68d921aac4fabf74047ffe41431d7cdfec28fa949e33aab9efe35"
+    ".agents/checks/short_names.py": "2962695e3c75d004a37d0ee430694f13485056ceb90b06512b3c2dcf52a02da9",
+    ".agents/checks/step_refs.py": "42d893747601780ed0f05fa4ea60ccf19c00847750ded8487bd5bd648375115c",
+    ".agents/checks/check_trailers.py": "253650de4fe048d2d5364bccb16b5adde9688c5b8c89b796d623e9057c25f30d"
   }
 }

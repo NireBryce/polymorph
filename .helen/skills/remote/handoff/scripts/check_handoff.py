@@ -49,7 +49,8 @@ DEFAULTS = {"repo": "", "base": "", "protected": [],
 LONG_NOTE = 60
 SHOWN = 20
 SLUG = r"[A-Za-z0-9][\w.-]*/[\w.-]+"
-FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+# The rest of the line has no backtick. With one it is inline code, as in ```x```.
+FENCE = re.compile(r"^ {0,3}(`{3,}(?!.*`)|~{3,})")
 HEADING = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 
 
@@ -67,26 +68,32 @@ def output(*args, repo):
     return result.stdout
 
 
-def read_settings(top):
-    """DEFAULTS, changed by the repository's config. `base` can be empty."""
-    found = [top / name for name in CONFIG_PATHS if (top / name).is_file()]
+def read_table(top, name, defaults):
+    """The settings of one skill: `defaults`, changed by its table in the repository's
+    config. Other skills' scripts have a copy; helen's tests/test_copies.py fails when they
+    differ."""
+    found = [Path(top) / path for path in CONFIG_PATHS if (Path(top) / path).is_file()]
     if len(found) > 1:
         sys.exit(f"refusing: both {found[0]} and {found[1]} exist; keep one")
     table = {}
     if found:
         try:
-            table = tomllib.loads(found[0].read_text()).get("handoff", {})
-        except ValueError as error:
+            table = tomllib.loads(found[0].read_text()).get(name, {})
+        except (OSError, ValueError) as error:
             sys.exit(f"refusing: cannot read {found[0]}: {error}")
-        if not isinstance(table, dict) or set(table) - set(DEFAULTS):
-            sys.exit(f"refusing: [handoff] in {found[0]} takes only "
-                     + ", ".join(DEFAULTS))
-        for key, value in table.items():
-            if type(value) is not type(DEFAULTS[key]) or (
-                    isinstance(value, list)
-                    and not all(isinstance(name, str) for name in value)):
-                sys.exit(f"refusing: {key} in {found[0]} has the wrong type")
-    settings = {**DEFAULTS, **table}
+    if not isinstance(table, dict) or set(table) - set(defaults):
+        sys.exit(f"refusing: [{name}] in {found[0]} takes only " + ", ".join(defaults))
+    for key, value in table.items():
+        if type(value) is not type(defaults[key]) or (
+                isinstance(value, list)
+                and not all(isinstance(item, str) for item in value)):
+            sys.exit(f"refusing: {key} in {found[0]} has the wrong type")
+    return {**defaults, **table}
+
+
+def read_settings(top):
+    """DEFAULTS, changed by the repository's config. `base` can be empty."""
+    settings = read_table(top, "handoff", DEFAULTS)
     if not settings["repo"]:
         url = git("remote", "get-url", "origin", repo=top).stdout.strip()
         match = re.search(rf"github\.com[:/]({SLUG}?)(?:\.git)?/?$", url)

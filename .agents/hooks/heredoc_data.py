@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 # Written by `helen.py hooks sync` from helen, by [hooks] in helen's
 # config.toml. Change it there: `helen.py check` fails on an edit here.
-"""Drop the body of a heredoc that is only a commit message, for
-git-guard-pretooluse.sh.
+"""Drop the body of a heredoc that is only a commit message, for git_guard.py.
 
 The git guard reads the whole command string, heredoc bodies included,
 because a heredoc can be code (`bash <<'EOF'`, `python3 - <<'EOF'`). A
