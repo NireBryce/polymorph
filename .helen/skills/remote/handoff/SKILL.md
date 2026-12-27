@@ -30,8 +30,7 @@ Do not use it for:
 A long session reads its whole history again at every step, so a fresh one costs
 less. The next session sees only what was pushed and written down: the pull
 request holds the state of the work, and its body holds the reasoning. It can
-read the diff for itself, and it cannot recover a decision that nobody wrote
-down.
+read the diff, but it cannot find out about a decision that nobody wrote down.
 
 ## Before you start
 

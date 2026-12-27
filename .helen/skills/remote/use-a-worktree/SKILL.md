@@ -10,9 +10,9 @@ when_to_use: Before any task that will branch, commit, merge or check out, at th
 
 ## Applies to
 
-Use a worktree the first time in a session you are about to run a git command
-that changes what is checked out or where a branch points, such as `switch
--c`, `commit`, `merge` or `branch -d`. Read-only work does not need one.
+Use a worktree from the first git command in a session that changes what is
+checked out or where a branch points, such as `switch -c`, `commit`, `merge` or
+`branch -d`. Read-only work does not need one.
 
 Stay in the current checkout when:
 
@@ -23,10 +23,10 @@ Stay in the current checkout when:
 
 ## Why this exists
 
-Two sessions that share a checkout see each other's work mid-task: files
-change back, the current branch changes, and `git branch -d` fails because the
-other session has the branch checked out. A worktree has its own files and its
-own `HEAD`. It shares the repository's branches and objects.
+Two sessions that share a checkout disturb each other: files change back, the
+current branch changes, and `git branch -d` fails because the other session has
+the branch checked out. A worktree has its own files and its own `HEAD`. It
+shares the repository's branches and objects.
 
 ## Before you start
 
@@ -94,19 +94,19 @@ the session started in. Use its path as `<repo>` in every command below.
    python3 <skill>/scripts/worktree.py --repo <repo> prune --yes
    ```
 
-   Pass the same `--root` as in step 2. If you passed `<base>` there, add
-   `--base <base>`, or `prune` compares with another branch and calls landed
-   work `NOT landed`. `prune` deletes the files that git ignores together with
-   the worktree, and names them in the list. Copy a file that you still need,
-   such as `.env`, before you pass `--yes`. `prune` keeps a worktree with
-   uncommitted changes or
-   unlanded commits, and one touched in the last hour that has no commits. It
-   also keeps a branch whose several commits landed as one squashed commit,
-   because it compares commit by commit. Check that the work is in the base.
-   That branch, or an abandoned one with commits, is yours to remove by hand:
-   `git -C <repo> worktree remove <worktree>`, then `git -C <repo> branch -D
-   <branch>`. Git refuses to delete a branch while a worktree has it checked
-   out.
+   - Pass the same `--root` as in step 2. If you passed `<base>` there, add `--base
+     <base>`. Without it, `prune` compares with another branch and calls landed work
+     `NOT landed`.
+   - `prune` deletes the files that git ignores together with the worktree, and names
+     them in the list. Copy a file that you still need, such as `.env`, before you pass
+     `--yes`.
+   - `prune` keeps a worktree with uncommitted changes or unlanded commits, and one that
+     has no commits and was touched in the last hour.
+   - `prune` also keeps a branch whose several commits landed as one squashed commit,
+     because it compares commit by commit. Check that the work is in the base. Then
+     remove the branch by hand, as you would an abandoned one with commits: `git -C
+     <repo> worktree remove <worktree>`, then `git -C <repo> branch -D <branch>`. Git
+     refuses to delete a branch while a worktree has it checked out.
 
 ## Other cases
 

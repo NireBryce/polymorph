@@ -63,7 +63,8 @@ the same change, and a reviewer can check the two together.
 
    - When a fact is stated in several places, correct every one. Then keep the fullest
      and turn the others into pointers, if the change stays small.
-   - Run each example that you touched. An example is a claim too.
+   - Run each example that you touched. A wrong example misleads as much as a wrong
+     sentence.
    - A dated note about the past ("until `<date>`, X did Y") stays true. Add to it, and
      do not rewrite it.
    - Write full dates, and do not copy a count, a version or a value that a command or
@@ -71,8 +72,8 @@ the same change, and a reviewer can check the two together.
    - A generated part, between marker comments, comes from a source. Change the source,
      and run what generates it.
    - A page can have a second version, such as a short one for agents. Edit both. Where a
-     check compares their dates, do not satisfy it with a new date alone: that hides
-     the difference that the check is there to find.
+     check compares their dates, do not satisfy it by changing only the date, because the
+     two versions can still say different things.
 
 5. **Add what is new** where a reader would look for it: a new command, option, skill or
    doc in the list that holds the others, and a new term where it is defined.
@@ -87,8 +88,9 @@ the same change, and a reviewer can check the two together.
 ## Moved files
 
 Move them with `git mv`. Then search for the old path, for the bare file name, and for
-code that builds the path from pieces or counts directories upward: no link check sees
-those. Correct relative links in the moved file too, because its depth can have changed.
+code that builds the path from pieces or counts directories upward: link checks do not
+find those. Correct relative links in the moved file too, because its depth can have
+changed.
 
 ## If something fails
 

@@ -1,16 +1,16 @@
 {
-  "commit": "d9ec31667a8d7908f1124e8f9c22ba521f529240082681af0845fd6aa4414394",
+  "commit": "e41cf74af2e6c650b1911f0ace3d50542ca81e1bc74eb710845c0cb94088ddc9",
   "updated": "2026-12-27",
   "files": {
     "helen.py": "4b03161a574cae641b1048275e622494aaf8dbc059bb0f7c7fb63e20dfb8573e",
-    "skills/remote/boyscouting/SKILL.md": "d29750ca27817fb67c348ad7f0e883136d3800199d2b96833f8ac9d72e865ded",
-    "skills/remote/docs-sync/SKILL.md": "8bfc2b4d2ecac9e2dc205004e92229652e0af2f833c56cf4c163994313828f49",
+    "skills/remote/boyscouting/SKILL.md": "4a288e63fc149de58f0d6791ce013a523ba4a2ac300ab26ec006e1e7dd409a9c",
+    "skills/remote/docs-sync/SKILL.md": "925c7566b702e896032d0cad77371bc05ce57bfde32a11c546c71cf911aa75bc",
     "skills/remote/guards-without-hooks/SKILL.md": "7fc2459f71c41020e4da776f99b07303a7d6edf15d28b93cab85d754556f41dc",
     "skills/remote/guards-without-hooks/scripts/guard_check.py": "33af441e14a393fd394206595e597e612a0a63996d59274f0aa1c51c0002f307",
-    "skills/remote/handoff/SKILL.md": "8fa49913360c007bfcb55248dad9bdc0f1c83b62ec98b4801215fd518d2652ac",
+    "skills/remote/handoff/SKILL.md": "c293b23274effd33f53922cf291b51a3bcfeb88caa510dc9b5cf089a8a3c13c4",
     "skills/remote/handoff/scripts/check_handoff.py": "21cf8419f43ba481d4a0527a9b2c4da8338ddba6b00671ed6e84bddebab0c4fa",
     "skills/remote/handoff/scripts/read_handoff.py": "2a0594a261fcb9d4c408f399f12b1375c0ced81816c59c3e4548b9fbc62af76c",
-    "skills/remote/investigate-bug/SKILL.md": "76e5c5d8c41dccece59f467869d890216a404c68ad5026fe677aace3663c2033",
+    "skills/remote/investigate-bug/SKILL.md": "0f7fc1a402fb5ef263b7620ea604ef074fca0872870862ec166c5dac831d2daa",
     "skills/remote/investigate-bug/scripts/find_records.py": "5936610a487e1b64016b3110d83c810c3be94ab88f713c892d213ed5dab2ed0f",
     "skills/remote/plain-prose/SKILL.md": "6079907459f87be282edda097a2615dec99c6c5b13cea53b84136d30711d5fc1",
     "skills/remote/plain-prose/scripts/comments.py": "b7581587f58e6da6898124e0bc8ca53d7914d7b08c2e29a447516d1917ef31be",
@@ -22,7 +22,7 @@
     "skills/remote/repo-status/scripts/repo_status.py": "c65a808246ea6e431ca7454ebf0308ae73c4f6397558503252a8b51c8c42581b",
     "skills/remote/ship/SKILL.md": "9f5440d06201c39e57fd2269775101e965799ccf597cf227919358ecf39afcbb",
     "skills/remote/ship/scripts/ship.py": "70a368f993ba8a9f996d74423ad621adba94b71be38ccc39643de1ac1ff39163",
-    "skills/remote/use-a-worktree/SKILL.md": "dfb36cdbbfda3016883e74a97ba675fcc00e6fae1755c2f75d595e0e01509ffc",
+    "skills/remote/use-a-worktree/SKILL.md": "0f7067579cfe1616ea263ebb7b68f1265a304e43e6f4049c7bb0180500207c99",
     "skills/remote/use-a-worktree/scripts/worktree.py": "f10fff342581362012915d69a3d36073fafda1cce2b3c6dc0420e7e9ce71a99f"
   }
 }
