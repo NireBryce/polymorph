@@ -53,7 +53,7 @@ def is_for_bash(matcher):
     if matcher in ("", "*", None):
         return True
     if re.fullmatch(r"[\w|, ]+", matcher):
-        return "Bash" in re.split(r"[|,]\s*", matcher)
+        return "Bash" in re.split(r"\s*[|,]\s*", matcher.strip())
     try:
         return bool(re.search(matcher, "Bash"))
     except re.error:
@@ -73,6 +73,8 @@ def script_of(entry, repo):
     if entry.get("type") != "command" or not isinstance(command, str):
         raise ValueError(f"a hook of the type {entry.get('type')!r} cannot run here")
     words = shlex.split(command)
+    if entry.get("args"):
+        raise ValueError(f"has arguments, which are not passed on: {entry['args']!r}")
     if len(words) != 1:
         raise ValueError(f"not the path of one script: {command[:80]!r}")
     word = re.sub(r"^\$(CLAUDE_PROJECT_DIR\b|\{CLAUDE_PROJECT_DIR\})",

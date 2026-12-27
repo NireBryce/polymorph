@@ -458,7 +458,8 @@ def scratch_marker(path_arg):
 def cmd_reset(args):
     real, marker, _common = scratch_marker(args.path)
     git("reset", "-q", "--hard", marker["commit"], cwd=real)
-    git("clean", "-fdxq", cwd=real)
+    # With one -f, git keeps a repository inside this one.
+    git("clean", "-ffdxq", cwd=real)
     print(f"reset {real} to {marker['commit'][:12]}")
     return 0
 

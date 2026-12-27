@@ -32,8 +32,8 @@ It resolves only what is certain from the text alone:
   whole command unresolved. So does `printf`, `mapfile`, `readarray`,
   `getopts`, `let`, `wait` or `coproc` naming it.
 - The command has no heredoc, backtick, `((`, `eval`, `source` or `.`
-  (a `.` word on its own) after the prefix. Those run text the substitution would misread, so nothing is
-  resolved.
+  (a `.` word on its own) after the prefix. Those run text that the
+  substitution would misread, so nothing is resolved.
 
 The rest of the command is copied as written, with `$name`, `${name}`,
 `"$name"` and `"${name}"` replaced by the value outside single quotes and

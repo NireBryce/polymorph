@@ -12,7 +12,8 @@ has the hook. This script needs no hook, so CI can run it for the commits of a p
 `HEAD^1..HEAD^2` in a checkout of the merge commit that GitHub makes, with its history.
 
 Only trailers for Claude count. The key can have any case, because git ignores the case.
-The trailer of another agent or of a person is not checked. Give a range, and not the whole
+The trailer of another agent or of a person is not checked. A person who is called Claude
+has a last name and an email address there. Give a range, and not the whole
 history, because older commits cannot be corrected any more.
 
 Exit status: 0, 1 when a trailer is wrong, 2 on wrong use or when git fails.
@@ -24,13 +25,19 @@ import sys
 CANONICAL = "Co-Authored-By: Claude"
 PATTERN = re.compile(
     r"^(?i:co-authored-by):\s+Claude(\s+[^<]*)?(\s*<[^>]*>)?\s*$")
+# A last name without a digit or the name of a product, and an address that is not
+# Anthropic's.
+PERSON = re.compile(
+    r"^(?i:co-authored-by):\s+Claude\s+"
+    r"(?!.*\b(?:Code|Opus|Sonnet|Haiku|Fable|Instant|AI)\b)[^<\d]*[^<\d\s]\s*"
+    r"<(?!.*anthropic\.com>)[^>]+>\s*$")
 
 
 def bad_trailers(message):
     """Lines of `message` that are a Claude co-author trailer in any form
     other than the canonical one."""
     return [line for line in message.split("\n")
-            if PATTERN.match(line) and line != CANONICAL]
+            if PATTERN.match(line) and line != CANONICAL and not PERSON.match(line)]
 
 
 def commits(rev_range):

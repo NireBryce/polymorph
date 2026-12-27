@@ -119,8 +119,12 @@ how commits and pull requests are written.
    updates the local `<base>`, and deletes the branch here and on `origin`. It
    closes the issues that the description says it closes.
 
-   If it refuses, nothing has changed: go back to step 5, and ask again. If the
-   merge fails, tell the user, and do not try again.
+   - **Exit status 1:** nothing was merged. If it refuses, go back to step 5, and ask
+     again. If the merge fails, tell the user, and do not try again.
+   - **Exit status 3:** the pull request is merged, and a later step failed, such as
+     deleting the branch on `origin`. Do not run `land` again. Go on with step 9. If it
+     says that it cannot tell whether the pull request was merged, look at it on GitHub
+     first.
 
 9. **Report what happened**: the merge commit, what became of the branch, and each
    line under "left to do". Run those commands only when they concern your own
@@ -144,8 +148,9 @@ to `ready`, and it puts that in the `land` command.
 
 Land the lower one first. Before you do, change the base of the upper one to
 `<base>`, so that it does not depend on what GitHub does when the lower branch is
-deleted. `ready` names each pull request that is based on the branch. The lower
-one lands as a merge commit, also after the base of the upper one was changed: a
+deleted. `ready` names each pull request that is based on the branch. Unless
+`method` in `[ship]` says otherwise, the lower one lands as a merge commit, also
+after the base of the upper one was changed: a
 rebase makes new commits, and the upper one would conflict with them. Each one has
 its own question.
 
