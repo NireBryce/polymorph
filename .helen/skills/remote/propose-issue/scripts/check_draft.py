@@ -117,7 +117,7 @@ def read_settings(repo):
 def outside_fences(text):
     """[(line number, line)] for each line outside a fenced block."""
     lines, fence = [], None
-    for number, line in enumerate(text.splitlines(), 1):
+    for number, line in enumerate(text.split("\n"), 1):
         match = FENCE.match(line)
         if fence:
             if match and match[1][0] == fence[0] and len(match[1]) >= len(

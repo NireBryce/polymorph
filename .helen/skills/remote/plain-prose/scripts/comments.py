@@ -27,6 +27,7 @@ Python 3.11+, standard library only.
 import argparse
 import ast
 import io
+import os
 import re
 import subprocess
 import sys
@@ -119,6 +120,10 @@ def main(argv=None):
         pattern = re.compile(args.grep or "", re.IGNORECASE)
     except re.error as error:
         parser.error(f"--grep: {error}")
+    # A git hook exports these, and they would redirect every git call.
+    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
+                 "GIT_COMMON_DIR", "GIT_PREFIX"):
+        os.environ.pop(name, None)
     top = Path(git(args.repo, "rev-parse", "--show-toplevel").rstrip("\n")).resolve()
     status = 0
     for name in files_at(top, args.paths):

@@ -14,12 +14,14 @@ Use this skill when both of these are true:
 
 - The repository has hooks that check shell commands. They are in the `PreToolUse` part of
   `.claude/settings.json`.
-- Nothing runs them for you. Claude Code runs them, but only for commands of its `Bash` tool.
-  Other programs, and other tools that run a command, do not, unless the repository says so.
+- Nothing runs them for you. Claude Code runs them, but only for commands of its `Bash` tool,
+  and only in a session that started in this repository. Other programs, and other tools that
+  run a command, do not, unless the repository says so.
 
 A skill with the line `**Needs:** bash-guards` expects these hooks to run.
 
-Do not use it in Claude Code with the `Bash` tool. The hooks run there already.
+Do not use it in Claude Code with the `Bash` tool, in a session that started in this
+repository. The hooks run there already.
 
 ## Why this exists
 
@@ -72,10 +74,14 @@ this repository look for. Without an extension, use the list in step 2.
 - The script asks only the hooks that run before a shell command. It does not ask the hooks
   that read the output of a command, or the ones for other tools. Keep secrets out of the
   output yourself.
+- The script reads only `.claude/settings.json`. It does not ask a hook from
+  `.claude/settings.local.json`, from the user's own settings or from a plugin.
 - The hooks read the text of a command. They do not see what a script does when it runs.
 
 ## If something fails
 
+- **The exit status is 2 and the output starts with `usage:`.** The script was called with
+  wrong options, and it asked no hook. Correct the call.
 - **The exit status is 4 because `jq` is missing.** Many hooks need it. Ask the user to
   install it.
 - **The exit status is 4 because an entry was refused.** The script runs only a script in

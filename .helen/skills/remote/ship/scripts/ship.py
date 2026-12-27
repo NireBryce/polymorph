@@ -502,8 +502,8 @@ def feedback_key(items):
 
 
 def visible(text):
-    """The text as a person sees it, so that the agent reads the same. Look-alike
-    letters become the plain ones, and terminal codes, characters that show
+    """The text as a person sees it, so that the agent reads the same. Variants of a
+    letter, such as a bold one, become the plain letter, and terminal codes, characters that show
     nothing, and long runs of combining marks are dropped."""
     text = unicodedata.normalize("NFKC", text)
     text = TERMINAL_CODE.sub("", text.replace("\r\n", "\n").replace("\r", "\n"))
@@ -748,12 +748,14 @@ class Cleanup:
                        + " is based on it")
             return
         result = repository.git(*delete)
-        # GitHub may delete it between the two.
-        if result.returncode and repository.remote_head(branch) != "":
-            self.leave(reason(result), "git", "-C", repository.top, *delete,
-                       failed=True)
-        else:
+        # Ask origin, and do not trust the status: GitHub may delete the branch between
+        # the two, and a proxy can answer the push without passing it on.
+        if repository.remote_head(branch) == "":
             say(f"deleted {branch} on origin")
+        else:
+            self.leave(reason(result) if result.returncode
+                       else f"{branch} is still on origin", "git", "-C",
+                       repository.top, *delete, failed=True)
 
     def close_issues(self, merged_as):
         numbers = dict.fromkeys(CLOSES.findall(
@@ -832,6 +834,10 @@ def land(repository, args):
     if not pull.get("merged") and not answer:
         say("Nothing was deleted. Tell the user; do not try again.")
         return 1
+    if not pull.get("merged") and answer.get("merged"):
+        say(f"merged {args.pr} into {repository.base} by {method}. The pull request "
+            "does not show it yet, so nothing was cleaned up.")
+        return MERGED_WITH_REST
     if not pull.get("merged"):
         say(f"GitHub does not show {args.pr} as merged. Nothing was deleted.")
         return 1

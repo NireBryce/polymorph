@@ -46,8 +46,9 @@ holds this file.
    ```
 
    It searches the files, the commit messages, and the open and closed issues
-   and pull requests. Exit status 1 means that nothing matched. A line that says
-   `NOT FULLY SEARCHED` names a place where a record can still be, such as GitHub
+   and pull requests. Exit status 1 means that nothing matched, and 3 means that
+   nothing matched and a place was not fully searched. A line that says `NOT
+   FULLY SEARCHED` names a place where a record can still be, such as GitHub
    without access or a shallow clone: look there another way, or say that you
    did not.
 
@@ -83,7 +84,8 @@ holds this file.
 
 ## Reading output
 
-- Read an error to its end. Python and Nix both print the cause last.
+- Read an error to its end. Nix prints the innermost cause last. Python prints
+  the exception last, and an earlier exception that caused it further up.
 - `cmd | tail` exits 0 when `cmd` failed. Use `set -o pipefail`, or do not pipe.
 - Before you believe a zero or a count, show that the same query can give
   something else.

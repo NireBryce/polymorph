@@ -28,8 +28,8 @@ A comment, a wiki page or a note that records a bug says that it exists, and
 nobody works on it from there. File the issue as well as whichever of those the
 bug needs.
 
-An issue is public the moment it is filed, so the user sees the draft first.
-One yes is enough, because closing a wrong issue costs little.
+Other people can read an issue the moment it is filed, so the user sees the
+draft first. One yes is enough, because closing a wrong issue costs little.
 
 ## Before you start
 
@@ -81,9 +81,10 @@ One yes is enough, because closing a wrong issue costs little.
    ```
 
    The script files nothing. It fails when the draft links to an issue in
-   somebody else's project or names a person, which GitHub shows to them, and
-   when the headings or the closing line are not the ones this repository uses,
-   and when the repository has no such label.
+   somebody else's project, which GitHub shows on that issue, or names a person
+   as `@name`, which notifies them. It also fails when the headings or the
+   closing line are not the ones this repository uses, and when the repository
+   has no such label.
    Put a reference you want to keep as text in backticks. A long title gets a
    note.
 

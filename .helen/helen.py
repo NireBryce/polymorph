@@ -6,7 +6,7 @@ requests and issues, the hooks and rules of Claude Code, and check scripts.
   helen.py list
   helen.py add <skill> [--repo DIR] [--update] [--from DIR]
   helen.py sync  [--repo DIR] [--update] [--from DIR] [--force] [--all]
-  helen.py check [--repo DIR]
+  helen.py check [--repo DIR]...
   helen.py actions list
   helen.py actions compare [--repo DIR] [--update] [--from DIR]
   helen.py actions sync    [--repo DIR] [--update] [--from DIR] [--force]
@@ -27,7 +27,7 @@ the path of its SKILL.md, and its description.
 
   config.toml             written by hand; see below
   lock.json               written by sync: the helen commit, file hashes
-  helen.py               written by sync: a copy of this file, so the
+  helen.py                written by sync: a copy of this file, so the
                           repository can run `check` with no helen checkout
   skills/remote/<name>/   written by sync: exact copies of helen's skills
   skills/extensions/<name>.md   this repository's additions to a shared skill
@@ -44,10 +44,9 @@ file, or with --update, it takes the commit `ref` names and records it. It
 then links every remote and local skill into `.agents/skills/`, and creates
 the `.claude/skills` link to that directory when the path is free. When it is
 not, sync changes nothing there, and names the skills that Claude Code does not
-see. --from
-copies from a local helen checkout instead, uncommitted edits included;
-`check` fails on a copy of uncommitted edits, so one cannot land unnoticed.
-sync refuses to overwrite a remote copy that was edited, unless --force.
+see. --from copies from a local helen checkout instead, uncommitted edits
+included; `check` fails on a copy of uncommitted edits, so that nobody commits
+one by mistake. sync refuses to overwrite a remote copy that was edited, unless --force.
 
 With --all, `sync` also runs `actions sync`, `templates sync` and so on, for each of
 those tables that config.toml has, with the same --update and --force. It passes --from on
@@ -156,9 +155,9 @@ It names each file elsewhere in the repository that has the name of one, because
 often an older copy.
 
 `actions check` changes nothing and uses no network. It fails when a file differs
-from the lock, [actions] changed since the last sync, or a workflow uses an action
-that is not pinned to a commit. With `pins` it also fails when the version of an
-action is not the one in the lock.
+from the lock, or [actions] changed since the last sync. With `pins` it reads every
+workflow of the repository too, and fails when an action is not pinned to a commit, or
+is not at the version in the lock.
 
 Exit status: 0; 1 on a refusal or a failed check; 2 on usage.
 Python 3.11+, standard library only.
@@ -217,11 +216,18 @@ def shared_skills(checkout):
     return found
 
 
+def own_checkout():
+    """The helen checkout that this file is in. The copy in another repository is in
+    none, and has nothing to list."""
+    checkout = Path(__file__).resolve().parent.parent
+    if not shared_skills(checkout):
+        sys.exit("this file is not in a helen checkout, so it has nothing to list; "
+                 "run `list` from one")
+    return checkout
+
+
 def cmd_list(_args):
-    skills = shared_skills(Path(__file__).resolve().parent.parent)
-    if not skills:
-        sys.exit("no skills here; run `list` from a helen checkout")
-    for name, directory in skills.items():
+    for name, directory in shared_skills(own_checkout()).items():
         skill_file = directory / "SKILL.md"
         print(f"{name}\n  {skill_file}\n  "
               f"{frontmatter(skill_file).get('description', '')}")
@@ -321,8 +327,9 @@ class Target:
             return ""
         return ("Claude Code does not see " + ", ".join(names)
                 + ": .claude/skills is not a link to .agents/skills. Move the "
-                "skills it holds to " + str(self.local.relative_to(self.top))
-                + ", delete it, and run sync; or link each one there")
+                "skills that only this repository has to "
+                + str(self.local.relative_to(self.top))
+                + ", delete .claude/skills, and run sync; or link each skill there")
 
     def name_clashes(self):
         return sorted(set(self.skills) & set(self.local_skills()))
@@ -431,15 +438,20 @@ def sync_kinds(target, args):
     tool, options = target.folder / "helen.py", ["--repo", str(target.top)]
     options += [word for word, given in (("--update", args.update), ("--force", args.force))
                 if given]
+    kinds = getattr(load_tool(tool), "KINDS", None)
+    if kinds is None:
+        sys.exit("this commit of helen has no other kinds of files; --update takes a "
+                 "newer one")
     tables = read_toml(target.folder / "config.toml", "config.toml")
     refused = []
-    for name in load_tool(tool).KINDS:
+    for name in kinds:
         if name not in tables:
             continue
         print(f"== {name}", flush=True)
         command = [sys.executable, "-B", str(tool), name, "sync", *options]
         # The checkout is one of helen, and a table can have another source.
-        if args.source_dir and tables[name].get("source", "helen") == "helen":
+        if args.source_dir and isinstance(tables[name], dict) \
+                and tables[name].get("source", "helen") == "helen":
             command += ["--from", args.source_dir]
         done = subprocess.run(command, stderr=subprocess.STDOUT)
         if done.returncode:
@@ -461,6 +473,32 @@ def load_tool(path):
     return module
 
 
+def wanted_skills(target, checkout, locked_commit):
+    """{skill name: directory in helen} for each skill in the list, or a refusal.
+    `locked_commit` is the commit in lock.json, when it is the one that is used."""
+    available = shared_skills(checkout)
+    missing = [name for name in target.skills if name not in available]
+    if missing:
+        hint = (f" at {locked_commit[:12]}, the commit in lock.json. --update takes the "
+                "newest commit, for every skill" if locked_commit else "")
+        sys.exit("helen has no skill named " + ", ".join(missing) + hint)
+    for name in target.skills:
+        for path in available[name].rglob("*"):
+            if path.is_symlink():
+                sys.exit(f"helen's {name} holds a symlink: {path.name}")
+    return {name: available[name] for name in target.skills}
+
+
+def replace_copies(target, sources, checkout):
+    """Write the skills and helen.py in place of the copies that are there."""
+    if target.remote.exists():
+        shutil.rmtree(target.remote)
+    for name, directory in sources.items():
+        shutil.copytree(directory, target.remote / name,
+                        ignore=shutil.ignore_patterns(CACHE))
+    shutil.copyfile(checkout / "scripts" / "helen.py", target.folder / "helen.py")
+
+
 def sync(target, args, replaced=(), prepare=lambda: None):
     """Copy the skills in. `prepare` runs when nothing can be refused any more,
     and removes the paths in `replaced`."""
@@ -480,26 +518,11 @@ def sync(target, args, replaced=(), prepare=lambda: None):
             checkout, commit = local_source(args.source_dir)
         else:
             checkout, commit = fetch(target, args.update, scratch)
-        available = shared_skills(checkout)
-        missing = [name for name in target.skills if name not in available]
-        if missing:
-            sys.exit("helen has no skill named " + ", ".join(missing)
-                     + (f" at {commit[:12]}, the commit in lock.json. --update "
-                        "takes the newest commit, for every skill"
-                        if not args.source_dir and not args.update
-                        and target.lock.get("commit") else ""))
-        for name in target.skills:
-            for path in available[name].rglob("*"):
-                if path.is_symlink():
-                    sys.exit(f"helen's {name} holds a symlink: {path.name}")
+        at_locked_commit = not args.source_dir and not args.update \
+            and target.lock.get("commit")
+        sources = wanted_skills(target, checkout, commit if at_locked_commit else None)
         prepare()
-        if target.remote.exists():
-            shutil.rmtree(target.remote)
-        for name in target.skills:
-            shutil.copytree(available[name], target.remote / name,
-                            ignore=shutil.ignore_patterns(CACHE))
-        shutil.copyfile(checkout / "scripts" / "helen.py",
-                        target.folder / "helen.py")
+        replace_copies(target, sources, checkout)
     target.lock_file.write_text(json.dumps(
         {"commit": commit, "files": target.written_files()}, indent=2) + "\n")
     write_links(target)
@@ -514,6 +537,14 @@ def sync(target, args, replaced=(), prepare=lambda: None):
 
 SKILLS_LIST = re.compile(r"^skills[ \t]*=[ \t]*\[([^\]]*)\]", re.M)
 LIST_ITEM = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'")
+REST_OF_LINE = re.compile(r"(?P<comma>(?:[ \t]*,)?)(?P<comment>[ \t]*#[^\n]*)")
+
+
+def gap_before(text, item):
+    """What separates an item from the one in front of it: a space, or a new line with
+    the same indentation when the item starts its line."""
+    lead = text[text.rfind("\n", 0, item.start()) + 1:item.start()]
+    return " " if lead.strip() else "\n" + lead
 
 
 def with_skill(text, name):
@@ -524,20 +555,24 @@ def with_skill(text, name):
         return None
     items = list(LIST_ITEM.finditer(text, listed.start(1), listed.end(1)))
     names = [item[0][1:-1] for item in items]
+    later = [item for item in items if item[0][1:-1] > name]
     if not items:
-        position, added = listed.start(1), f'"{name}"'
+        start = end = listed.start(1)
+        added = f'"{name}"'
+    elif later and names == sorted(names):
+        start = end = later[0].start()
+        added = f'"{name}",{gap_before(text, later[0])}'
+        names.insert(names.index(later[0][0][1:-1]), name)
     else:
-        later = [item for item in items if item[0][1:-1] > name]
-        in_front = bool(later) and names == sorted(names)
-        beside = later[0] if in_front else items[-1]
-        # An item that starts its line gets the new one on a line of its own.
-        lead = text[text.rfind("\n", 0, beside.start()) + 1:beside.start()]
-        gap = " " if lead.strip() else "\n" + lead
-        position = beside.start() if in_front else beside.end()
-        added = f'"{name}",{gap}' if in_front else f',{gap}"{name}"'
-        names.insert(names.index(beside[0][1:-1]) if in_front else len(names),
-                     name)
-    edited = text[:position] + added + text[position:]
+        gap, start, end = gap_before(text, items[-1]), items[-1].end(), items[-1].end()
+        added = f',{gap}"{name}"'
+        # A comment on the line of the last item belongs to that item.
+        rest = REST_OF_LINE.match(text, end)
+        if gap != " " and rest and rest["comment"]:
+            end = rest.end()
+            added = f',{rest["comment"]}{gap}"{name}"{rest["comma"]}'
+        names.append(name)
+    edited = text[:start] + added + text[end:]
     # The patterns above do not know all of TOML, so compare what it means.
     try:
         wanted = {**tomllib.loads(text), "skills": names or [name]}
@@ -890,7 +925,8 @@ def split_template(text):
     settings that are free text) of a workflow template. Its `#:` lines are for
     this script, and are not written."""
     settings, about, parts, free = {}, "", [], set()
-    for line in text.splitlines():
+    # Not splitlines(), which also ends a line at a form feed and others.
+    for line in text.removesuffix("\n").split("\n"):
         if not line.startswith("#: "):
             parts.append(("line", line))
             continue
@@ -1307,6 +1343,8 @@ class Managed:
     def problems(self):
         """What `check` finds."""
         shown, command = f"[{self.kind.name}]", f"run {self.kind.name} sync"
+        if not isinstance(self.table, dict):
+            return [f"{shown} in config.toml is not a table"]
         if not self.lock:
             return [f"{shown} was never synced; {command}"]
         self.read()
@@ -1379,19 +1417,10 @@ class Plan:
         self.managed = managed
         with tempfile.TemporaryDirectory() as scratch:
             self.setup, self.commit = load_setup(managed, args, scratch)
-        self.texts, self.needs = {}, []
         self.places = {name: real_place(managed.target.top, place)
                        for name, place in self.setup.places.items()}
-        for name in managed.names:
-            if name not in self.setup.bundles:
-                sys.exit(f"{self.setup.origin} has no {managed.kind.word} named "
-                         f"{name}" + ("" if args.update or args.source_dir
-                            or not managed.lock
-                            else ". --update takes its newest commit"))
-            check_settings(name, self.setup, managed)
-            for entry in self.setup.bundles[name]:
-                self.texts[entry], left = file_text(name, entry, self.setup, managed)
-                self.needs += left
+        at_locked_commit = managed.lock and not args.update and not args.source_dir
+        self.texts, self.needs = self.wanted_files(at_locked_commit)
         owned = managed.lock.get("files", {})
         self.replaced = [
             name for name in self.texts if self.shown(name) not in owned
@@ -1402,12 +1431,30 @@ class Plan:
         self.versions = self.version_changes() if managed.pins else []
         self.runs, self.added, self.claude = {}, [], None
         if managed.kind.name == "hooks":
-            self.check_neighbors()
-            self.claude = ClaudeSettings(managed.target.top)
-            self.runs = {self.shown(name): self.setup.runs[name]
-                         for name in self.texts}
-            self.added = [(place, *run) for place, runs in self.runs.items()
-                          for run in runs if not self.claude.has(place, *run[:2])]
+            self.plan_hooks()
+
+    def wanted_files(self, at_locked_commit):
+        """({file: what to write}, what is left to do on GitHub) for each name in the
+        list, or a refusal."""
+        texts, needs = {}, []
+        for name in self.managed.names:
+            if name not in self.setup.bundles:
+                sys.exit(f"{self.setup.origin} has no {self.managed.kind.word} named {name}"
+                         + (". --update takes its newest commit" if at_locked_commit
+                            else ""))
+            check_settings(name, self.setup, self.managed)
+            for entry in self.setup.bundles[name]:
+                texts[entry], left = file_text(name, entry, self.setup, self.managed)
+                needs += left
+        return texts, needs
+
+    def plan_hooks(self):
+        """When Claude Code runs each script, and the entries that its settings lack."""
+        self.check_neighbors()
+        self.claude = ClaudeSettings(self.managed.target.top)
+        self.runs = {self.shown(name): self.setup.runs[name] for name in self.texts}
+        self.added = [(place, *run) for place, runs in self.runs.items()
+                      for run in runs if not self.claude.has(place, *run[:2])]
 
     def check_neighbors(self):
         """Refuse a script that uses one beside it which is not listed."""
@@ -1528,15 +1575,22 @@ def show_comparison(plan, name):
                                          "old", "new", lineterm="", n=1):
             print(f"    {line}")
         name_sections(managed.target, gone)
+    name_places(managed.target, shown, gone)
+
+
+def name_places(target, shown, gone):
+    """Say where the repository names the old file, or an issue title or a branch that
+    goes with it."""
     terms = [Path(shown).name]
-    terms += [value for line in gone for kind, _, value in [line.partition(": ")]
-              if (kind == "issue title" or kind.endswith(" branch"))
-              and "$" not in value]
+    for line in gone:
+        kind, _, value = line.partition(": ")
+        if (kind == "issue title" or kind.endswith(" branch")) and "$" not in value:
+            terms.append(value)
     listed = subprocess.run(
         ["git", "grep", "-nIF", *(word for term in terms for word in ("-e", term)),
          "--", ".", f":(exclude){shown}",
-         f":(exclude){managed.target.folder.relative_to(managed.target.top)}"],
-        cwd=managed.target.top, capture_output=True, text=True, errors="replace")
+         f":(exclude){target.folder.relative_to(target.top)}"],
+        cwd=target.top, capture_output=True, text=True, errors="replace")
     places = listed.stdout.splitlines()
     if places:
         print("  named in, so read whether it stays true:")
@@ -1600,18 +1654,11 @@ def cmd_compare(args):
     return 0
 
 
-def cmd_write(args):
-    target, command = Target(args.repo), args.kind.name
-    managed = Managed(target, args.kind)
-    managed.read()
-    edits = managed.edited()
-    if edits and not args.force:
-        sys.exit("refusing to overwrite:\n  " + "\n  ".join(edits)
-                 + f"\nPut the change in the source or in [{command}], then run "
-                 f"{command} sync with --force")
-    plan = Plan(managed, args)
-    setup, commit, texts, needs = plan.setup, plan.commit, plan.texts, plan.needs
-    if plan.key() and args.seen != plan.key():
+def check_allowed(plan, seen):
+    """Refuse a plan that changes what the repository has, when nobody has read it or
+    git could not give it back."""
+    target, command = plan.managed.target, plan.managed.kind.name
+    if plan.key() and seen != plan.key():
         sys.exit("this changes what this repository has: "
                  + ", ".join(dict.fromkeys(
                      [*map(plan.shown, plan.replaced),
@@ -1627,14 +1674,20 @@ def cmd_write(args):
     if plan.added and plan.claude.text and not_in_git(plan.claude.path):
         sys.exit(f"refusing to change {plan.claude.shown}: the last commit does not "
                  "hold it as it is")
-    # Nothing is refused from here on.
-    owned = set(managed.lock.get("files", {}))
-    for shown in sorted(owned - {plan.shown(name) for name in texts}):
-        (target.top / shown).unlink(missing_ok=True)
+
+
+def remove_unlisted(plan):
+    """Remove the files that sync wrote before and that are not listed any more."""
+    owned = set(plan.managed.lock.get("files", {}))
+    for shown in sorted(owned - {plan.shown(name) for name in plan.texts}):
+        (plan.managed.target.top / shown).unlink(missing_ok=True)
         if plan.claude:
             plan.claude.drop(shown)
         print(f"removed {shown}, which is not listed any more")
-    for name, text in texts.items():
+
+
+def write_files(plan):
+    for name, text in plan.texts.items():
         path = plan.path(name)
         path.parent.mkdir(parents=True, exist_ok=True)
         if not path.is_file() or path.read_text() != text:
@@ -1644,20 +1697,46 @@ def cmd_write(args):
             path.chmod(path.stat().st_mode | 0o111)
         if name in plan.replaced:
             print(f"  to read the old one, run git show HEAD:{plan.shown(name)}")
+
+
+def write_lock(plan):
+    managed = plan.managed
+    managed.lock_file.write_text(json.dumps({
+        "source": managed.source, "commit": plan.commit, "config": managed.table,
+        "pins": plan.setup.pins, **({"runs": plan.runs} if plan.runs else {}),
+        "files": {plan.shown(name): digest(plan.path(name))
+                  for name in sorted(plan.texts)}}, indent=2) + "\n")
+
+
+def cmd_write(args):
+    target, command = Target(args.repo), args.kind.name
+    managed = Managed(target, args.kind)
+    managed.read()
+    edits = managed.edited()
+    if edits and not args.force:
+        sys.exit("refusing to overwrite:\n  " + "\n  ".join(edits)
+                 + f"\nPut the change in the source or in [{command}], then run "
+                 f"{command} sync with --force")
+    plan = Plan(managed, args)
+    check_allowed(plan, args.seen)
+    # Nothing is refused from here on.
+    remove_unlisted(plan)
+    write_files(plan)
     if managed.pins:
-        pin_own_workflows(target, set(map(plan.path, texts)), setup.pins)
+        pin_own_workflows(target, set(map(plan.path, plan.texts)), plan.setup.pins)
     if plan.claude:
         for run in plan.added:
             plan.claude.add(*run)
         plan.claude.write()
-    managed.lock_file.write_text(json.dumps({
-        "source": managed.source, "commit": commit, "config": managed.table,
-        "pins": setup.pins, **({"runs": plan.runs} if plan.runs else {}),
-        "files": {plan.shown(name): digest(plan.path(name))
-                  for name in sorted(texts)}}, indent=2) + "\n")
-    print(f"synced {len(managed.names)} {managed.kind.word}(s) from {setup.origin}"
-          + (f" {commit[:12]}" if commit else ""))
-    for need in [*needs, *plan.notes]:
+    write_lock(plan)
+    # A list in this repository has no commit of its own.
+    version = f" {plan.commit[:12]}" if plan.commit else ""
+    if plan.commit or managed.source.endswith(".toml"):
+        origin = plan.setup.origin + version
+    else:
+        origin = "uncommitted edits"
+    print(f"synced {len(managed.names)} {managed.kind.word}(s) from {origin}")
+    for need in [*plan.needs, *plan.notes]:
         print(f"left to do: {need}")
     return 0
 
@@ -1736,7 +1815,7 @@ def cmd_verify(args):
 
 
 def cmd_offer(args):
-    setup = helen_setup(args.kind, Path(__file__).resolve().parent.parent)
+    setup = helen_setup(args.kind, own_checkout())
     for name, entries in setup.bundles.items():
         settings, about, free = {}, "", set()
         for entry in entries:
@@ -1810,8 +1889,9 @@ def main(argv=None):
         command.add_argument("--from", dest="source_dir", metavar="DIR",
                              help="copy from this local helen checkout")
     check = commands.add_parser("check", help="check the copies and links")
-    check.add_argument("--repo", default=".", help="the repository to check")
-    check.set_defaults(run=cmd_check)
+    check.add_argument("--repo", action="append",
+                       help="the repository to check; repeat it for more")
+    check.set_defaults(run=each_repository(cmd_check))
     for kind in KINDS.values():
         add_kind(commands, kind)
     args = parser.parse_args(argv)
