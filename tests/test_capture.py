@@ -140,6 +140,19 @@ class CaptureCase(unittest.TestCase):
     def set_mode(self, mode):
         (self.base / "ctrl" / "mode").write_text(mode)
 
+    def interrupt_when_hanging(self):
+        """Interrupt the capture once the stub hangs, however long the stub takes to start."""
+        pidfile = self.base / "ctrl" / "pid"
+
+        def wait_and_interrupt():
+            for _ in range(400):
+                if pidfile.exists() and pidfile.read_text():
+                    _thread.interrupt_main()
+                    return
+                time.sleep(0.025)
+
+        threading.Thread(target=wait_and_interrupt, daemon=True).start()
+
     def calls(self):
         p = self.base / "ctrl" / "calls.txt"
         return [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
@@ -306,22 +319,32 @@ class Running(CaptureCase):
         self.assert_clean()
 
     def test_timeout_kills_and_cleans_up(self):
+        # The time limit can pass before the stub runs its first line, so the test takes the
+        # process IDs from capture and not from the stub.
         self.set_mode("hang")
+        started = []
+        real = capture._kill_group
+
+        def kill_group(proc):
+            started.append(proc.pid)
+            real(proc)
+
         t = time.monotonic()
-        rc, _, _ = self.run_cap("--yes", "--steps", "shell", "file", "--step-timeout", "0.5", "--total-timeout", "0.8")
+        with mock.patch.object(capture, "_kill_group", kill_group):
+            rc, _, _ = self.run_cap("--yes", "--steps", "shell", "file", "--step-timeout", "0.5", "--total-timeout", "0.8")
         self.assertLess(time.monotonic() - t, 10)
         self.assertEqual(rc, 1)
         report = (self.base / "results" / "r" / "report.md").read_text()
         self.assertIn("| shell | timeout |", report)
-        pid = int((self.base / "ctrl" / "pid").read_text())
-        time.sleep(0.2)
-        with self.assertRaises(ProcessLookupError):
-            os.kill(pid, 0)
+        self.assertTrue(started)
+        for pid in started:
+            with self.assertRaises(ProcessLookupError):
+                os.kill(pid, 0)
         self.assert_clean()
 
     def test_keyboard_interrupt_cleans_up(self):
         self.set_mode("hang")
-        threading.Timer(0.6, _thread.interrupt_main).start()
+        self.interrupt_when_hanging()
         rc, _, err = self.run_cap("--yes", "--steps", "shell")
         self.assertEqual(rc, 130)
         pid = int((self.base / "ctrl" / "pid").read_text())
@@ -333,16 +356,7 @@ class Running(CaptureCase):
     def test_interrupt_after_a_step_keeps_what_was_captured(self):
         # the shell step logs a line; the file step hangs and is interrupted
         self.set_mode("hang-second")
-        pidfile = self.base / "ctrl" / "pid"
-
-        def interrupt_when_hanging():
-            for _ in range(400):
-                if pidfile.exists():
-                    _thread.interrupt_main()
-                    return
-                time.sleep(0.025)
-
-        threading.Thread(target=interrupt_when_hanging, daemon=True).start()
+        self.interrupt_when_hanging()
         rc, out, err = self.run_cap("--yes", "--steps", "shell", "file", "search")
         self.assertEqual(rc, 130, out + err)
         r = self.base / "results" / "r"
