@@ -97,7 +97,7 @@ trunk = "experimental"
 # No [rules]: ZCode does not read rule files, and `just self-check` fails on a gap.
 
 [checks]
-names = ["no-faces", "short-names", "trailers"]
+names = ["no-faces", "short-names", "step-refs", "trailers"]
 
 [checks.short-names]
 baseline = "scripts/short-names-baseline.json"

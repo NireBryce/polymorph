@@ -16,9 +16,10 @@ guards-test:
 check:
     nix flake check
 
-# Mechanical doc checks: skills listed, links resolve, every CLI subcommand documented, banner, no home paths, YAML values YAML can parse
+# Mechanical doc checks: skills listed, links resolve, every CLI subcommand documented, banner, no home paths, YAML values YAML can parse, steps of skills that exist
 docs:
     python3 tests/docs.py
+    python3 .agents/checks/step_refs.py
 
 # Byte-compile, stdlib-only imports, no committed build output, no kaomoji or text faces, no new one-letter names
 lint:

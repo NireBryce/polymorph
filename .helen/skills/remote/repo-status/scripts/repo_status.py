@@ -13,14 +13,15 @@ It changes nothing. Something is due when one of these is true:
     passed or comes within `expires-days`;
   - a pull request is open for `pull-days` or longer. Its title is not printed, because
     anybody can write one;
-  - a doc cites files that changed in `drift-commits` commits or more since the doc was
-    changed. This needs the skill `docs-audit-all`, which has the script that counts them.
+  - files that a doc cites changed after the doc, and its score is `drift-score` or more.
+    This needs the skill `docs-audit-all`, whose script doc_drift.py says what the score is.
 
 An entry leaves the list when somebody deals with it, so there is no date of the last
 review to keep.
 
 The date has to be on the line of its label. Between the two there can be signs such as
-`**`, and no words. Only files that git tracks count, and no code blocks.
+`**`, and no words. Only files that git tracks count, and no copies of helen's skills.
+Code blocks do not count, and neither does code in a line that has the label too.
 
 --offline uses no network, so it leaves out the pull requests. --brief is for a hook: it
 prints one line, or nothing when nothing is due. It leaves out the pull requests and the
@@ -32,7 +33,7 @@ Settings come from the [repo-status] table of `.helen/config.toml` or
   helen-days    days until the files from helen are due; default: 7
   pull-days     days until an open pull request is due; default: 7
   expires-days  how many days before it expires something is due; default: 21
-  drift-commits how many commits make a doc due; default: 20
+  drift-score   the score that makes a doc due; default: 2
   dates         labels, each with its days; default: ["Last checked: 90"]
   exclude       starts of paths that are not read; default: none
   command       how to get the whole list here, for the line of --brief; default: this
@@ -54,13 +55,15 @@ import tomllib
 from pathlib import Path
 
 CONFIG_FOLDERS = (".helen", ".agents/.helen")
-DEFAULTS = {"helen-days": 7, "pull-days": 7, "expires-days": 21, "drift-commits": 20,
+DEFAULTS = {"helen-days": 7, "pull-days": 7, "expires-days": 21, "drift-score": 2,
             "dates": ["Last checked: 90"], "exclude": [], "command": ""}
 HELEN = "https://github.com/NireBryce/helen"
 DATE = r"(\d{4}-\d{2}-\d{2})"
 # What can be between a label and its date: signs, and no letters or digits.
 BETWEEN = r"[^\w\n]{1,12}"
 EXPIRES = re.compile(rf"\b(?:expires|expiry|valid until)\b{BETWEEN}{DATE}\b", re.I)
+# Code in a line that holds words, such as an example of a label with its date.
+CODE_WITH_WORDS = re.compile(r"`[^`\n]*[A-Za-z][^`\n]*`")
 FENCE = re.compile(r"^ {0,3}(```|~~~)")
 NETWORK_SECONDS = 5         # for the one question that --brief asks
 
@@ -217,9 +220,10 @@ class Status:
 
     def lines(self):
         """(path, number, line) of the Markdown files that git tracks, without code."""
+        copies = tuple(f"{folder}/skills/remote/" for folder in CONFIG_FOLDERS)
         for name in self.git("ls-files", "-z", "--", "*.md").split("\0"):
             path = self.top / name
-            if not name or name.startswith(tuple(self.settings["exclude"])) \
+            if not name or name.startswith((*copies, *self.settings["exclude"])) \
                     or path.is_symlink() or not path.is_file():
                 continue
             fence = ""
@@ -228,7 +232,7 @@ class Status:
                 if mark and fence in ("", mark[1]):
                     fence = "" if fence else mark[1]
                 elif not fence:
-                    yield name, number, line
+                    yield name, number, CODE_WITH_WORDS.sub("", line)
 
     def look_at_dates(self):
         seen, old = 0, {}
@@ -299,13 +303,12 @@ class Status:
         except ValueError:
             raise NotChecked(f"{script.name}: {failure(result)}") from None
         self.looked_at.append(f"{len(docs)} docs")
-        limit = self.settings["drift-commits"]
-        changed = [doc for doc in docs if doc["commits"] >= limit]
+        limit = self.settings["drift-score"]
+        changed = [doc for doc in docs if doc["score"] >= limit]
         if changed:
             # It has no number of days, so it comes last.
             self.due.append((float("-inf"), f"{plural(len(changed), 'doc')} may be out of "
-                             f"date: files that they cite changed in {limit} commits or more "
-                             "since. The first: "
+                             "date: files that they cite changed since. The first: "
                              + ", ".join(doc["doc"] for doc in changed[:3])))
 
     # ---- the answer
