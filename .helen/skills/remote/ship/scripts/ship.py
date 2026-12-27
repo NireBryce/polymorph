@@ -71,8 +71,10 @@ It uses `gh api` only, because some environments refuse the other `gh`
 commands. --repo is any directory in a checkout of the repository (default: the
 current directory).
 
-Exit status: 0 when opened, ready or landed; 1 when not ready, refused, or landed with
-a step that failed; 2 on usage. Python 3.11+, standard library only.
+Exit status: 0 when opened, ready or landed; 1 when not ready or refused, and then
+nothing was merged; 2 on usage; 3 when it was merged and a later step failed, or when
+GitHub does not say whether it was merged. Do not run `land` again after a 3. Python 3.11+,
+standard library only.
 """
 import argparse
 import hashlib
@@ -98,6 +100,8 @@ GOOD = {"success", "neutral", "skipped"}
 SETTLE_SECONDS = 60
 READS = 3
 FEEDBACK_NONE = "none"
+# The status of `land` when the pull request is merged, or can be, and something is left.
+MERGED_WITH_REST = 3
 SHOWN = 600
 LONGEST_BODY = 65536         # characters; GitHub refuses more
 PAUSE = float(os.environ.get("SHIP_PAUSE", 1))      # the tests set 0
@@ -784,7 +788,7 @@ class Cleanup:
             say("\nleft to do:")
             for why, command in self.left:
                 say(f"  - {why}" + (f"\n      {command}" if command else ""))
-        return 1 if self.failed else 0
+        return MERGED_WITH_REST if self.failed else 0
 
 
 def land(repository, args):
@@ -811,17 +815,23 @@ def land(repository, args):
         for problem in found:
             say(f"  - {problem}")
         return 1
-    method = merge_method(repository, pull)
+    method, answer = merge_method(repository, pull), {}
     try:
-        repository.api(f"pulls/{args.pr}/merge", "PUT", sha=args.head,
-                       merge_method=method)
+        answer = repository.api(f"pulls/{args.pr}/merge", "PUT", sha=args.head,
+                                merge_method=method)
     except ApiError as error:
         say(f"the merge failed: {error}")
-        # The answer can be lost after GitHub has merged.
-        if not repository.api(f"pulls/{args.pr}").get("merged"):
-            say("Nothing was deleted. Tell the user; do not try again.")
-            return 1
-    pull = repository.api(f"pulls/{args.pr}")
+    # The answer can be lost after GitHub has merged, so ask.
+    try:
+        pull = repository.api(f"pulls/{args.pr}")
+    except ApiError as error:
+        say((f"merged {args.pr} into {repository.base} by {method}"
+             if answer.get("merged") else f"cannot tell whether {args.pr} was merged")
+            + f". GitHub cannot be read, so nothing was cleaned up: {error}")
+        return MERGED_WITH_REST
+    if not pull.get("merged") and not answer:
+        say("Nothing was deleted. Tell the user; do not try again.")
+        return 1
     if not pull.get("merged"):
         say(f"GitHub does not show {args.pr} as merged. Nothing was deleted.")
         return 1

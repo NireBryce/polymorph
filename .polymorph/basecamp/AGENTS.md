@@ -103,7 +103,7 @@ just short-names [list PATH | update]   # where the one-letter names are; `updat
 just self-check      # dogfood: shipped mappings validate, fixtures pass, this repo's own agent layout has no coverage gaps
 just scenarios       # replay .polymorph/basecamp/scenarios.toml's hook scenarios against this repo's guard (needs jq); preflight runs them inside guards-test
 just agent-log ARGS  # the agent log: add, read, archive, prune, flag, resolve (style guide: backchannel's `style-guide.md`); `just agent-log-check` re-runs its rules over the committed archive; `just vendor-backchannel` refreshes the copy after `nix flake update backchannel`
-just helen ARGS      # the skills shared through helen: `sync --update` fetches newer ones (network); `just helen-check` fails when a copy was edited
+just helen ARGS      # what helen writes here: `sync --all --update` fetches newer versions of all of it (network); `just helen-check` fails when a copy was edited
 just preflight       # test + guards-test + docs + lint + check + self-check + agent-log-check + helen-check: what CI runs
 just reference       # rewrite docs/usage.md and man/polymorph.1 from the argparse parser (just reference-check: fail if stale)
 just install-hooks   # point git at .githooks (pre-commit runs docs and lint; commit-msg fixes the Claude trailer and refuses faces); the SessionStart hook does this when it is unset

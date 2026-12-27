@@ -5,7 +5,7 @@ requests and issues, the hooks and rules of Claude Code, and check scripts.
 
   helen.py list
   helen.py add <skill> [--repo DIR] [--update] [--from DIR]
-  helen.py sync  [--repo DIR] [--update] [--from DIR] [--force]
+  helen.py sync  [--repo DIR] [--update] [--from DIR] [--force] [--all]
   helen.py check [--repo DIR]
   helen.py actions list
   helen.py actions compare [--repo DIR] [--update] [--from DIR]
@@ -48,6 +48,12 @@ see. --from
 copies from a local helen checkout instead, uncommitted edits included;
 `check` fails on a copy of uncommitted edits, so one cannot land unnoticed.
 sync refuses to overwrite a remote copy that was edited, unless --force.
+
+With --all, `sync` also runs `actions sync`, `templates sync` and so on, for each of
+those tables that config.toml has, with the same --update and --force. It passes --from on
+only to a table whose `source` is "helen". It uses the copy of this file that it has just
+written, which can know more tables than the one that was started. A table that refuses
+does not stop the others: sync names it at the end, and the exit status is 1.
 
 `add` puts one more skill in the `skills` list of config.toml, removes the
 repository's own skill of that name, and syncs. That skill is
@@ -160,6 +166,7 @@ Python 3.11+, standard library only.
 import argparse
 import difflib
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -413,7 +420,45 @@ def write_links(target):
 
 
 def cmd_sync(args):
-    return sync(Target(args.repo), args)
+    target = Target(args.repo)
+    status = sync(target, args)
+    return sync_kinds(target, args) if args.all and not status else status
+
+
+def sync_kinds(target, args):
+    """Run the sync of each kind that config.toml has a table for, with the helen.py that
+    was just written."""
+    tool, options = target.folder / "helen.py", ["--repo", str(target.top)]
+    options += [word for word, given in (("--update", args.update), ("--force", args.force))
+                if given]
+    tables = read_toml(target.folder / "config.toml", "config.toml")
+    refused = []
+    for name in load_tool(tool).KINDS:
+        if name not in tables:
+            continue
+        print(f"== {name}", flush=True)
+        command = [sys.executable, "-B", str(tool), name, "sync", *options]
+        # The checkout is one of helen, and a table can have another source.
+        if args.source_dir and tables[name].get("source", "helen") == "helen":
+            command += ["--from", args.source_dir]
+        done = subprocess.run(command, stderr=subprocess.STDOUT)
+        if done.returncode:
+            refused.append(name)
+    if refused:
+        print("not synced: " + ", ".join(refused) + ". The reason is above")
+    return 1 if refused else 0
+
+
+def load_tool(path):
+    """Another copy of this file, as a module, without leaving a compiled one."""
+    specification = importlib.util.spec_from_file_location("other_helen", path)
+    module = importlib.util.module_from_spec(specification)
+    before, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        specification.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = before
+    return module
 
 
 def sync(target, args, replaced=(), prepare=lambda: None):
@@ -1754,6 +1799,8 @@ def main(argv=None):
     syncing = commands.add_parser("sync", help="copy the configured skills in")
     syncing.add_argument("--force", action="store_true",
                          help="overwrite edited copies")
+    syncing.add_argument("--all", action="store_true",
+                         help="also sync the workflows, templates, hooks and so on")
     syncing.set_defaults(run=cmd_sync)
     for command in (adding, syncing):
         command.add_argument("--repo", default=".",
