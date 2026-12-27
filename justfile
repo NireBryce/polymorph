@@ -65,6 +65,10 @@ vendor-backchannel *args:
 helen *args:
     python3 .helen/helen.py "$@"
 
+# What is due here: newer files in helen, old dates, open pull requests (skill repo-status; network, or `--offline`)
+repo-status *args:
+    python3 .helen/skills/remote/repo-status/scripts/repo_status.py "$@"
+
 # Fail if a shared skill's copy was edited or its link is missing
 helen-check:
     python3 .helen/helen.py check

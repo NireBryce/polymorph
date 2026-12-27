@@ -1,0 +1,7 @@
+#!/bin/sh
+# Says in one line what is due in this repository, after a git pull that brought something
+# new. `just repo-status` has the whole list (skill repo-status).
+top=$(git rev-parse --show-toplevel) || exit 0
+script="$top/.helen/skills/remote/repo-status/scripts/repo_status.py"
+[ -f "$script" ] && python3 -B "$script" --brief --repo "$top"
+exit 0

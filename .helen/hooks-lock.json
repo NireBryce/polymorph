@@ -1,6 +1,7 @@
 {
   "source": "helen",
-  "commit": "7d76e94a0720a4c15585b27a2a4fc079589922e35f07f001f9c8e8398e7995dd",
+  "commit": "106b728178bf8599ff715a14346e33084a8c3a3cf5d10ccbe33ee16af891fd68",
+  "updated": "2026-12-27",
   "config": {
     "scripts": [
       "git-guard",
@@ -36,6 +37,6 @@
     ".agents/hooks/git-guard-pretooluse.sh": "bb3ea7e410a201f58e6f912064a3a8188bca93b8271a812e6e5afc4d121a24db",
     ".agents/hooks/heredoc_data.py": "b3df96adff510619658d028cc52688cd90e724d29089c3cad92cd4b74576c019",
     ".agents/hooks/shell_vars.py": "d421720809babd8985dd8b04040a980aee2a1c2719d6c58a1def2837d1e5a505",
-    ".agents/hooks/session-start.sh": "b2af838912f7f63198775249b2c1c2f7831b4e0a53b24815dc4516b301967d59"
+    ".agents/hooks/session-start.sh": "1260d0c68594f7a496e0153d287dc73dfcb9c19d628d9b3ac80793323395f66e"
   }
 }

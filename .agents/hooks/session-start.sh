@@ -15,8 +15,12 @@
 # seconds at most, and what it prints is added. Its input says in `source` whether this is
 # a new session or one after a compaction.
 #
-# It is fast, uses no network, and never stops a session: each call is guarded, and it
-# always exits with 0. Without jq it prints the same text as it is, which Claude Code
+# When the repository has the skill `repo-status`, it adds the one line that the skill's
+# script prints about files that are out of date and dates that have passed. The script
+# asks helen for its newest commit once the files are a week old, and nothing else here
+# uses the network.
+#
+# It is fast and never stops a session: each call is guarded, and it always exits with 0. Without jq it prints the same text as it is, which Claude Code
 # takes too.
 set -uo pipefail
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
@@ -99,12 +103,24 @@ fi
 
 lines+=("guards: the hooks of Claude Code run only for the tools that .claude/settings.json names. Under another harness, shell or tool they do not run: say so to the user before a command that a guard would stop.")
 
+# Prints what a command prints, with a limit of 10 seconds where `timeout` exists.
+limited() {
+    if command -v timeout >/dev/null 2>&1; then timeout 10 "$@"; else "$@"; fi
+}
+
+for folder in .helen .agents/.helen; do
+    status_script="${root:-$cwd}/$folder/skills/remote/repo-status/scripts/repo_status.py"
+    [ -f "$status_script" ] && command -v python3 >/dev/null 2>&1 || continue
+    due=$(limited python3 -B "$status_script" --brief --repo "${root:-$cwd}" 2>/dev/null)
+    status=$?
+    [ -z "$due" ] || lines+=("$due -- tell the user")
+    # 3 says that it could not check everything, and the line names what.
+    case "$status" in 0 | 3) ;; *) lines+=("repo-status failed (exit $status): python3 ${status_script#"$root"/}") ;; esac
+done
+
 extra="$here/session-start-extra"
 if [ -x "$extra" ]; then
-    limit=()
-    command -v timeout >/dev/null 2>&1 && limit=(timeout 10)
-    # `${limit[@]+...}`: an empty list is an error in the bash of macOS.
-    added=$(cd "${root:-$cwd}" 2>/dev/null && ${limit[@]+"${limit[@]}"} "$extra" 2>/dev/null <<<"$input")
+    added=$(cd "${root:-$cwd}" 2>/dev/null && limited "$extra" 2>/dev/null <<<"$input")
     status=$?
     [ -z "$added" ] || lines+=("$added")
     [ "$status" = 0 ] || lines+=("session-start-extra failed (exit $status), so lines of it can be missing: $extra")

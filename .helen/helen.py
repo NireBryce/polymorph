@@ -163,6 +163,7 @@ Exit status: 0; 1 on a refusal or a failed check; 2 on usage.
 Python 3.11+, standard library only.
 """
 import argparse
+import datetime
 import difflib
 import hashlib
 import importlib.util
@@ -499,6 +500,15 @@ def replace_copies(target, sources, checkout):
     shutil.copyfile(checkout / "scripts" / "helen.py", target.folder / "helen.py")
 
 
+def compared(lock, at_locked_commit):
+    """`updated` for a lock file: the day on which its files were last compared with the
+    newest version. A sync at the commit of the lock file does not look for a newer one,
+    so it keeps the day. The skill `repo-status` reads it."""
+    if not at_locked_commit:
+        return {"updated": datetime.datetime.now(datetime.timezone.utc).date().isoformat()}
+    return {"updated": lock["updated"]} if "updated" in lock else {}
+
+
 def sync(target, args, replaced=(), prepare=lambda: None):
     """Copy the skills in. `prepare` runs when nothing can be refused any more,
     and removes the paths in `replaced`."""
@@ -524,7 +534,8 @@ def sync(target, args, replaced=(), prepare=lambda: None):
         prepare()
         replace_copies(target, sources, checkout)
     target.lock_file.write_text(json.dumps(
-        {"commit": commit, "files": target.written_files()}, indent=2) + "\n")
+        {"commit": commit, **compared(target.lock, at_locked_commit),
+         "files": target.written_files()}, indent=2) + "\n")
     write_links(target)
     print(f"synced {len(target.skills)} skill(s) from "
           + (f"helen {commit[:12]}" if commit else "uncommitted edits"))
@@ -1420,6 +1431,9 @@ class Plan:
         self.places = {name: real_place(managed.target.top, place)
                        for name, place in self.setup.places.items()}
         at_locked_commit = managed.lock and not args.update and not args.source_dir
+        # Another source than the one of the lock file is read at its newest commit.
+        self.at_locked_commit = at_locked_commit \
+            and managed.lock.get("source") == managed.source
         self.texts, self.needs = self.wanted_files(at_locked_commit)
         owned = managed.lock.get("files", {})
         self.replaced = [
@@ -1702,7 +1716,8 @@ def write_files(plan):
 def write_lock(plan):
     managed = plan.managed
     managed.lock_file.write_text(json.dumps({
-        "source": managed.source, "commit": plan.commit, "config": managed.table,
+        "source": managed.source, "commit": plan.commit,
+        **compared(managed.lock, plan.at_locked_commit), "config": managed.table,
         "pins": plan.setup.pins, **({"runs": plan.runs} if plan.runs else {}),
         "files": {plan.shown(name): digest(plan.path(name))
                   for name in sorted(plan.texts)}}, indent=2) + "\n")
