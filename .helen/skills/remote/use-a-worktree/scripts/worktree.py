@@ -46,8 +46,9 @@ removable when it has no uncommitted changes and one of these holds:
   - fresh: it has no commits ahead and was never pushed.
 A branch with no commits ahead is also kept until it has been untouched for
 --min-age minutes (default 60), because another session's new worktree looks
-the same as an abandoned one until its first commit. Without --yes, prune
-deletes nothing. With --yes it runs `git worktree remove` without --force,
+the same as an abandoned one until its first commit. Files that git ignores
+do not count as changes, and go with the worktree, so prune names them.
+Without --yes, prune deletes nothing. With --yes it runs `git worktree remove` without --force,
 then `git branch -D`: -d tests for a merge into HEAD or the upstream, and
 refuses a branch that landed by rebase.
 
@@ -73,7 +74,9 @@ from pathlib import Path
 from urllib.parse import quote
 
 CONFIG_PATHS = (".helen/config.toml", ".agents/.helen/config.toml")
+DEFAULTS = {"base": "", "root": ".claude/worktrees", "protected": []}
 ALWAYS_PROTECTED = {"main", "master"}
+IGNORED_SHOWN = 5
 LOCAL_GIT_VARIABLES = {
     "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
     "GIT_PREFIX", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"}
@@ -96,28 +99,31 @@ def main_checkout():
     return Path(common).parent
 
 
-def read_settings():
-    """The [use-a-worktree] table of the target repository's helen config."""
-    top = Path(git("rev-parse", "--show-toplevel"))
-    found = [top / name for name in CONFIG_PATHS if (top / name).is_file()]
+def read_table(top, name, defaults):
+    """The settings of one skill: `defaults`, changed by its table in the repository's
+    config. Other skills' scripts have a copy; helen's tests/test_copies.py fails when they
+    differ."""
+    found = [Path(top) / path for path in CONFIG_PATHS if (Path(top) / path).is_file()]
     if len(found) > 1:
         sys.exit(f"refusing: both {found[0]} and {found[1]} exist; keep one")
-    if not found:
-        return {}
-    try:
-        table = tomllib.loads(found[0].read_text()).get("use-a-worktree", {})
-    except (OSError, ValueError) as error:
-        sys.exit(f"refusing: cannot read {found[0]}: {error}")
-    if not isinstance(table, dict):
-        sys.exit(f"refusing: use-a-worktree in {found[0]} is not a table")
-    for key, kind in (("base", str), ("root", str), ("protected", list)):
-        if key in table and not isinstance(table[key], kind):
-            sys.exit(f"refusing: {key} in {found[0]} is not a {kind.__name__}")
-    unknown = set(table) - {"base", "root", "protected"}
-    if unknown:
-        sys.exit(f"refusing: unknown key in {found[0]}: "
-                 + ", ".join(sorted(unknown)))
-    return table
+    table = {}
+    if found:
+        try:
+            table = tomllib.loads(found[0].read_text()).get(name, {})
+        except (OSError, ValueError) as error:
+            sys.exit(f"refusing: cannot read {found[0]}: {error}")
+    if not isinstance(table, dict) or set(table) - set(defaults):
+        sys.exit(f"refusing: [{name}] in {found[0]} takes only " + ", ".join(defaults))
+    for key, value in table.items():
+        if type(value) is not type(defaults[key]) or (
+                isinstance(value, list)
+                and not all(isinstance(item, str) for item in value)):
+            sys.exit(f"refusing: {key} in {found[0]} has the wrong type")
+    return {**defaults, **table}
+
+
+def read_settings():
+    return read_table(git("rev-parse", "--show-toplevel"), "use-a-worktree", DEFAULTS)
 
 
 def origin_head():
@@ -128,7 +134,7 @@ def origin_head():
 
 
 def base_of(given, settings):
-    base = given or settings.get("base") or origin_head()
+    base = given or settings["base"] or origin_head()
     if not base:
         sys.exit("refusing: no base branch. Name one, set `base` in the "
                  "[use-a-worktree] table of .helen/config.toml, or run "
@@ -141,7 +147,7 @@ def base_of(given, settings):
 
 def protected_branches(base, settings):
     named = {ref.removeprefix("origin/") for ref in (base, origin_head()) if ref}
-    return ALWAYS_PROTECTED | named | set(settings.get("protected", []))
+    return ALWAYS_PROTECTED | named | set(settings["protected"])
 
 
 def root_of(args, settings):
@@ -151,7 +157,7 @@ def root_of(args, settings):
         root = Path(os.path.realpath(START / given))
     else:
         root = Path(os.path.realpath(
-            checkout / settings.get("root", ".claude/worktrees")))
+            checkout / settings["root"]))
     inside = root.is_relative_to(os.path.realpath(checkout))
     if inside and git("check-ignore", "-q", str(root / "wt-probe"),
                       cwd=checkout, check=False).returncode:
@@ -222,7 +228,8 @@ def patch_id(commit):
 
 def trunk_patch_ids(base, depth):
     ids = set()
-    for commit in git("log", "--format=%H", f"-{depth}", base).splitlines():
+    for commit in git("log", "--no-show-signature", "--format=%H", f"-{depth}",
+                      base).splitlines():
         patch = patch_id(commit)
         if patch:
             ids.add(patch)
@@ -337,6 +344,16 @@ def verdict(worktree, landed, min_age, protected):
     return ok, desc
 
 
+def ignored_files(path):
+    """What git ignores in a worktree, in a few words. `git worktree remove` deletes it
+    without a question, and a file such as `.env` is in no commit."""
+    names = [line[3:] for line in git("status", "--porcelain", "--ignored",
+                                      cwd=path).split("\n")
+             if line.startswith("!! ")]
+    more = len(names) - IGNORED_SHOWN
+    return ", ".join(names[:IGNORED_SHOWN]) + (f", and {more} more" if more > 0 else "")
+
+
 def cmd_prune(args):
     settings = read_settings()
     root = root_of(args, settings)
@@ -362,6 +379,9 @@ def cmd_prune(args):
                      else "the worktree this runs in"))
             continue
         ok, desc = verdict(worktree, landed, args.min_age, protected)
+        ignored = ignored_files(worktree["path"]) if ok else ""
+        if ignored:
+            desc += f"; its ignored files go too: {ignored}"
         print(f"{'remove' if ok else 'keep  '}  {worktree['path']}  {desc}",
               flush=True)
         if ok:

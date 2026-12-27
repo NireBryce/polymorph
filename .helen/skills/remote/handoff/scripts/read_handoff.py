@@ -74,8 +74,8 @@ def pages(path):
 
 def visible(text):
     """The text as a person sees it, so that the agent reads the same. Variants of a
-    letter, such as a bold one, become the plain letter, and terminal codes, characters that show
-    nothing, and long runs of combining marks are dropped."""
+    letter, such as a bold one, become the plain letter. Terminal codes, characters that
+    show nothing, and long runs of combining marks are dropped."""
     text = unicodedata.normalize("NFKC", text)
     text = TERMINAL_CODE.sub("", text.replace("\r\n", "\n").replace("\r", "\n"))
     kept, marks = [], 0

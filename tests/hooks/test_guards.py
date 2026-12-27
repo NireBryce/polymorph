@@ -877,7 +877,7 @@ def path_without_jq():
 
 @unittest.skipUnless(shutil.which("bash") and shutil.which("git"), "needs bash and git")
 class MissingJq(unittest.TestCase):
-    """No jq means no hook can read its input. Each must say so in a
+    """No jq means that a hook in bash cannot read its input. Each must say so in a
     systemMessage (built by hand) and exit 0 -- never allow silently,
     which is what the old `|| true` wiring made of a missing jq."""
 
@@ -896,6 +896,8 @@ class MissingJq(unittest.TestCase):
                                   "file_path": str(REPO / "README.md")},
                    "tool_response": {"stdout": "", "stderr": ""}}
         for script in sorted(HOOKS.glob("*.sh")):
+            if script.name == "git-guard-pretooluse.sh":
+                continue  # Written in Python, so it needs no jq.
             with self.subTest(script=script.name):
                 rc, out = run_hook_raw(script, payload, env, cwd=scratch)
                 self.assertEqual(rc, 0)

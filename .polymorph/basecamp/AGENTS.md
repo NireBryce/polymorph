@@ -49,8 +49,8 @@ loadout manager (its role), onboarding run, gap report — is fixed in
   semantics were seen in a live session (skill `new-mapping`).
 - **Standard library only.** No runtime or test dependency. The agent hooks
   in `.agents/hooks/` are this repo's own tooling, not the package: they are
-  bash and jq, as in the repo they were ported from, and their tests
-  (`just guards-test`) skip without jq.
+  bash with jq, and Python, as in the repo they were ported from, and their
+  tests (`just guards-test`) skip without jq.
 - **A step you would repeat the same way is a script, not prose.** Put it in
   `scripts/` (standard library, tested with stubs or a temp directory) behind
   a `just` recipe, and have the skill or this file name the recipe; keep prose
@@ -101,7 +101,7 @@ just lint            # byte-compile, stdlib-only imports, no committed build out
 just guards-test     # the agent hook fixtures (.agents/hooks, .githooks): bash, jq and git against throwaway repos, plus this repo's scenarios.toml; about a minute, so not in `just test`
 just short-names [list PATH | update]   # where the one-letter names are; `update` rewrites the shrink-only baseline after you clean one
 just self-check      # dogfood: shipped mappings validate, fixtures pass, this repo's own agent layout has no coverage gaps
-just scenarios       # replay .polymorph/basecamp/scenarios.toml's hook scenarios against this repo's guard (needs jq); preflight runs them inside guards-test
+just scenarios       # replay .polymorph/basecamp/scenarios.toml's hook scenarios against this repo's guard; preflight runs them inside guards-test
 just agent-log ARGS  # the agent log: add, read, archive, prune, flag, resolve (style guide: backchannel's `style-guide.md`); `just agent-log-check` re-runs its rules over the committed archive; `just vendor-backchannel` refreshes the copy after `nix flake update backchannel`
 just helen ARGS      # what helen writes here: `sync --all --update` fetches newer versions of all of it (network); `just helen-check` fails when a copy was edited
 just repo-status ARGS   # what is due here: newer files in helen, old dates, open pull requests; `--brief` prints one line, or nothing (network)
@@ -150,7 +150,7 @@ exit status separately, or use `set -o pipefail`.
 | `wiki/` | `agents-lessons-learned.md` (mistakes, one numbered line each, with its Home; cite one as `§3`), `patterns.md` (how the repo is developed with agents), `code-style.md`, `risk-and-impact.md` (the 1-10 scale every PR body and change-proposing issue ends with), `behavior-NAME.md` (what a harness reads and how its hooks behave, gathered before its modules are written), and `agent-log/BRANCH.log` (the committed archive of the agent log, written by `just agent-log archive`) |
 | `.helen/` | what is shared with other repos: `config.toml` lists the skills, and has a table each for `actions`, `templates`, `hooks`, and `checks`; `skills/extensions/` holds what is true only here |
 | `.github/` | CI (`check.yml` runs `just preflight`), the weekly `flake.lock` PR (`update-flake-lock.yml`, which also refreshes `vendor/backchannel/`, and merges once `preflight` passes; one that is open the next day failed it), PR and issue templates. helen writes the updater, the PR template, `bug_report.yml`, and `config.yml`; `harness-report.yml` is this repo's own |
-| `.agents/settings.json`, `.agents/hooks/` | this repo's own Claude Code settings (`.claude/settings.json` links to it): the trailer, `skillOverrides` turning off Claude Code's built-in `ship-local` so the repo's `ship` is listed, and two hooks: `session-start.sh` (branch, worktree, dirty count; sets `core.hooksPath`) and `git-guard-pretooluse.sh` (denies a destructive git command on a dirty tree, asks on force push, `branch -D`, `stash drop`, and the like). helen writes both, and the guard's helpers `heredoc_data.py` and `shell_vars.py`, so a fix goes to helen. `session-start-extra` is this repo's own: `session-start.sh` adds what it prints |
+| `.agents/settings.json`, `.agents/hooks/` | this repo's own Claude Code settings (`.claude/settings.json` links to it): the trailer, `skillOverrides` turning off Claude Code's built-in `ship-local` so the repo's `ship` is listed, and two hooks: `session-start.sh` (branch, worktree, dirty count; sets `core.hooksPath`) and `git-guard-pretooluse.sh` (denies a destructive git command on a dirty tree, asks on force push, `branch -D`, `stash drop`, and the like). helen writes both, and `git_guard.py`, which the guard starts and which decides, with its helpers `heredoc_data.py` and `shell_vars.py`, so a fix goes to helen. `session-start-extra` is this repo's own: `session-start.sh` adds what it prints |
 | `.githooks/` | pre-commit (docs, lint, faces, one-letter names), commit-msg (Claude trailer, faces), and post-merge (one line after a `git pull` when something is due); `just install-hooks` or the SessionStart hook wires them |
 
 ## Skills

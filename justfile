@@ -46,7 +46,7 @@ reference-check:
 self-check:
     python3 scripts/self_check.py
 
-# Replay .polymorph/basecamp/scenarios.toml's hook scenarios against this repo's own guard (needs jq, as the guard does; guards-test runs them too); skill scenarios are listed, not run
+# Replay .polymorph/basecamp/scenarios.toml's hook scenarios against this repo's own guard (guards-test runs them too); skill scenarios are listed, not run
 scenarios:
     PYTHONPATH=src python3 -m polymorph manage scenarios
 

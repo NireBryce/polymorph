@@ -55,6 +55,7 @@ import tomllib
 from pathlib import Path
 
 CONFIG_FOLDERS = (".helen", ".agents/.helen")
+CONFIG_PATHS = (".helen/config.toml", ".agents/.helen/config.toml")
 DEFAULTS = {"helen-days": 7, "pull-days": 7, "expires-days": 21, "drift-score": 2,
             "dates": ["Last checked: 90"], "exclude": [], "command": ""}
 HELEN = "https://github.com/NireBryce/helen"
@@ -64,7 +65,8 @@ BETWEEN = r"[^\w\n]{1,12}"
 EXPIRES = re.compile(rf"\b(?:expires|expiry|valid until)\b{BETWEEN}{DATE}\b", re.I)
 # Code in a line that holds words, such as an example of a label with its date.
 CODE_WITH_WORDS = re.compile(r"`[^`\n]*[A-Za-z][^`\n]*`")
-FENCE = re.compile(r"^ {0,3}(```|~~~)")
+# The rest of the line has no backtick. With one it is inline code, as in ```x```.
+FENCE = re.compile(r"^ {0,3}(`{3,}(?!.*`)|~{3,})")
 NETWORK_SECONDS = 5         # for the one question that --brief asks
 
 
@@ -92,6 +94,29 @@ def plural(count, word):
     return f"{count} {word}" + ("" if count == 1 else "s")
 
 
+def read_table(top, name, defaults):
+    """The settings of one skill: `defaults`, changed by its table in the repository's
+    config. Other skills' scripts have a copy; helen's tests/test_copies.py fails when they
+    differ."""
+    found = [Path(top) / path for path in CONFIG_PATHS if (Path(top) / path).is_file()]
+    if len(found) > 1:
+        sys.exit(f"refusing: both {found[0]} and {found[1]} exist; keep one")
+    table = {}
+    if found:
+        try:
+            table = tomllib.loads(found[0].read_text()).get(name, {})
+        except (OSError, ValueError) as error:
+            sys.exit(f"refusing: cannot read {found[0]}: {error}")
+    if not isinstance(table, dict) or set(table) - set(defaults):
+        sys.exit(f"refusing: [{name}] in {found[0]} takes only " + ", ".join(defaults))
+    for key, value in table.items():
+        if type(value) is not type(defaults[key]) or (
+                isinstance(value, list)
+                and not all(isinstance(item, str) for item in value)):
+            sys.exit(f"refusing: {key} in {found[0]} has the wrong type")
+    return {**defaults, **table}
+
+
 class Status:
     def __init__(self, directory, offline, brief):
         result = run(["git", "-C", directory, "rev-parse", "--show-toplevel"])
@@ -106,25 +131,12 @@ class Status:
         self.read_config()
 
     def read_config(self):
-        found = [self.top / name for name in CONFIG_FOLDERS
-                 if (self.top / name / "config.toml").is_file()]
-        if len(found) > 1:
-            sys.exit(f"refusing: both {found[0]} and {found[1]} exist; keep one")
-        self.folder, self.config = (found[0] if found else None), {}
-        if found:
-            try:
-                self.config = tomllib.loads((found[0] / "config.toml").read_text())
-            except ValueError as error:
-                sys.exit(f"refusing: cannot read {found[0]}/config.toml: {error}")
-        table = self.config.get("repo-status", {})
-        if not isinstance(table, dict) or set(table) - set(DEFAULTS):
-            sys.exit("refusing: [repo-status] takes only " + ", ".join(DEFAULTS))
-        for key, value in table.items():
-            if type(value) is not type(DEFAULTS[key]) or (
-                    isinstance(value, list)
-                    and not all(isinstance(item, str) for item in value)):
-                sys.exit(f"refusing: {key} in [repo-status] has the wrong type")
-        self.settings = {**DEFAULTS, **table}
+        self.settings = read_table(self.top, "repo-status", DEFAULTS)
+        self.folder = next((self.top / name for name in CONFIG_FOLDERS
+                            if (self.top / name / "config.toml").is_file()), None)
+        # `source` and `ref` of helen are at the top of the file.
+        self.config = tomllib.loads((self.folder / "config.toml").read_text()) \
+            if self.folder else {}
         self.labels = []
         for entry in self.settings["dates"]:
             match = re.fullmatch(r"\s*(\S.*?)\s*:\s*(\d+)\s*", entry)
@@ -170,9 +182,12 @@ class Status:
                 lock = json.loads(path.read_text())
             except ValueError as error:
                 raise NotChecked(f"cannot read {path.name}: {error}") from None
+            if not isinstance(lock, dict):
+                raise NotChecked(f"cannot read {path.name}: it is not a lock file")
             if lock.get("commit") and lock.get("source", "helen") == "helen":
                 updated = lock.get("updated") or self.git(
-                    "log", "-1", "--format=%cs", "--", str(path)).strip()
+                    "log", "-1", "--no-show-signature", "--format=%cs", "--",
+                    str(path)).strip()
                 days = self.days_since(updated)
                 if days is None:
                     raise NotChecked(f"{path.name} has no date, and is in no commit")
@@ -229,8 +244,10 @@ class Status:
             fence = ""
             for number, line in enumerate(path.read_text(errors="replace").split("\n"), 1):
                 mark = FENCE.match(line)
-                if mark and fence in ("", mark[1]):
-                    fence = "" if fence else mark[1]
+                if mark and not fence:
+                    fence = mark[1]
+                elif mark and mark[1].startswith(fence) and line.strip() == mark[1]:
+                    fence = ""
                 elif not fence:
                     yield name, number, CODE_WITH_WORDS.sub("", line)
 

@@ -80,7 +80,8 @@ Settings come from the [ship] table of `.helen/config.toml` or
                    `master` and the default branch always are
   method           "auto" (as above), "merge", "rebase" or "squash"
   checks           false for a repository that runs no checks; default: true
-  remove-worktree  true to remove the branch's linked worktree; default: false
+  remove-worktree  true to remove the branch's linked worktree, with the ignored
+                   files in it; default: false
 
 It uses `gh api` only, because some environments refuse the other `gh`
 commands. --repo is any directory in a checkout of the repository (default: the
@@ -134,13 +135,16 @@ CLOSES = re.compile(r"(?<![\w/-])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?"
                     r"\s+#(\d+)\b", re.I)
 # Inline code. It ends with its paragraph, so it does not run over a blank line
 # or into a list item, heading, quote, table row or fence. A backtick after a
-# backslash starts none. Another skill's script has a copy of this; helen's
-# tests/test_copies.py fails when they differ.
-INLINE_CODE = (r"(?<![`\\])(?P<ticks>`+)(?!`)"
+# backslash starts none, unless that backslash comes after another one. Another
+# skill's script has a copy of this; helen's tests/test_copies.py fails when they
+# differ.
+INLINE_CODE = (r"(?<!`)(?<!(?<!\\)\\)(?P<ticks>`+)(?!`)"
                r"(?:(?!\n[ \t]*(?:\n|#{1,6}[ \t]|[-*+][ \t]|\d+[.)][ \t]|[>|]"
                r"|```|~~~)).)+?(?<!`)(?P=ticks)(?!`)")
-# GitHub acts on no keyword in a comment or in code.
-UNREAD = re.compile(r"<!--.*?-->|^ {0,3}(```+|~~~+).*?(?:^ {0,3}\1|\Z)|"
+# GitHub acts on no keyword in a comment or in code. A line such as ```x``` starts no
+# block of code.
+UNREAD = re.compile(r"<!--.*?-->|^ {0,3}(```+(?![^\n]*`)|~~~+).*?"
+                    r"(?:^ {0,3}\1[`~]*[ \t]*$|\Z)|"
                     + INLINE_CODE, re.S | re.M)
 # Other skills' scripts have a copy of `visible` and of what it uses. helen's
 # tests/test_copies.py fails when they differ.
@@ -274,26 +278,32 @@ class Repository:
         return ""
 
 
-def read_settings(top):
-    """DEFAULTS, changed by the repository's config."""
-    found = [top / name for name in CONFIG_PATHS if (top / name).is_file()]
+def read_table(top, name, defaults):
+    """The settings of one skill: `defaults`, changed by its table in the repository's
+    config. Other skills' scripts have a copy; helen's tests/test_copies.py fails when they
+    differ."""
+    found = [Path(top) / path for path in CONFIG_PATHS if (Path(top) / path).is_file()]
     if len(found) > 1:
         sys.exit(f"refusing: both {found[0]} and {found[1]} exist; keep one")
     table = {}
     if found:
         try:
-            table = tomllib.loads(found[0].read_text()).get("ship", {})
-        except ValueError as error:
+            table = tomllib.loads(found[0].read_text()).get(name, {})
+        except (OSError, ValueError) as error:
             sys.exit(f"refusing: cannot read {found[0]}: {error}")
-        if not isinstance(table, dict) or set(table) - set(DEFAULTS):
-            sys.exit(f"refusing: [ship] in {found[0]} takes only "
-                     + ", ".join(DEFAULTS))
-        for key, value in table.items():
-            if type(value) is not type(DEFAULTS[key]) or (
-                    isinstance(value, list)
-                    and not all(isinstance(name, str) for name in value)):
-                sys.exit(f"refusing: {key} in {found[0]} has the wrong type")
-    settings = {**DEFAULTS, **table}
+    if not isinstance(table, dict) or set(table) - set(defaults):
+        sys.exit(f"refusing: [{name}] in {found[0]} takes only " + ", ".join(defaults))
+    for key, value in table.items():
+        if type(value) is not type(defaults[key]) or (
+                isinstance(value, list)
+                and not all(isinstance(item, str) for item in value)):
+            sys.exit(f"refusing: {key} in {found[0]} has the wrong type")
+    return {**defaults, **table}
+
+
+def read_settings(top):
+    """DEFAULTS, changed by the repository's config."""
+    settings = read_table(top, "ship", DEFAULTS)
     if settings["method"] not in METHODS:
         sys.exit("refusing: method in [ship] is one of " + ", ".join(METHODS))
     return settings
@@ -314,67 +324,92 @@ def open_already(repository, branch):
     return None
 
 
-def refuse(why):
-    say(f"refusing: {why}. Nothing was pushed")
-    return 1
+class Refused(Exception):
+    """Why no pull request is opened. Nothing was pushed then."""
 
 
-def open_pull(repository, args):
-    git, base, promoted = repository.git, repository.base, repository.promoted
-    branch = promoted or git("branch", "--show-current").stdout.strip()
-    if not branch:
-        return refuse("no branch is checked out")
-    if branch in repository.protected and not promoted:
-        return refuse(f"{branch} is a branch that work lands on; make another "
-                      "one for this work")
+def check_description(path):
+    """Refuse a file that GitHub does not take as the text of a pull request."""
     try:
-        body = args.body_file.read_text(encoding="utf-8")
+        body = path.read_text(encoding="utf-8")
     except ValueError:
-        return refuse(f"{args.body_file} is not UTF-8 text")
+        raise Refused(f"{path} is not UTF-8 text") from None
     if not body.strip():
-        return refuse(f"{args.body_file} is empty")
+        raise Refused(f"{path} is empty")
     if len(body) > LONGEST_BODY:
-        return refuse(f"the description has {len(body)} characters, and GitHub "
+        raise Refused(f"the description has {len(body)} characters, and GitHub "
                       f"takes {LONGEST_BODY}")
-    tip = repository.remote_head(base)
-    if tip == "":
-        return refuse(f"origin has no branch {base}")
+
+
+def new_subjects(repository, branch):
+    """The first line of each commit that the base lacks, after a fetch."""
+    git, base, promoted = repository.git, repository.base, repository.promoted
+    if repository.remote_head(base) == "":
+        raise Refused(f"origin has no branch {base}")
     # Named in full, because a clone of one branch does not fetch the others.
     for name in filter(None, (base, promoted)):
         result = git("fetch", "-q", "origin",
                      f"+refs/heads/{name}:refs/remotes/origin/{name}")
         if result.returncode:
-            return refuse(f"cannot fetch {name}: {reason(result)}")
+            raise Refused(f"cannot fetch {name}: {reason(result)}")
     tip = f"refs/remotes/origin/{promoted}" if promoted else "HEAD"
-    subjects = git("log", "--format=%s",
+    subjects = git("log", "--no-show-signature", "--format=%s",
                    f"refs/remotes/origin/{base}..{tip}").stdout.splitlines()
     if not subjects:
-        return refuse(f"{branch} has no commit that {base} lacks")
-    if args.title is None and len(subjects) > 1:
-        return refuse(f"{branch} has {len(subjects)} commits, so pass --title")
-    title = subjects[0] if args.title is None else args.title.strip()
+        raise Refused(f"{branch} has no commit that {base} lacks")
+    return subjects
+
+
+def title_of(given, subjects, branch):
+    """The title that was given, or the first line of the only commit."""
+    if given is None and len(subjects) > 1:
+        raise Refused(f"{branch} has {len(subjects)} commits, so pass --title")
+    title = subjects[0] if given is None else given.strip()
     if len(title.splitlines()) != 1:
-        return refuse("the title has to be one line")
-    there = open_already(repository, branch)
-    if there:
-        edit = ["gh", "api", "-X", "PATCH",
-                f"repos/{repository.slug}/pulls/{there['number']}",
-                "-F", f"body=@{args.body_file}"]
-        refuse(f"{there['html_url']} is open already, from this branch")
-        say("Push to add commits to it. To replace its description:\n  "
-            + shlex.join(edit))
+        raise Refused("the title has to be one line")
+    return title
+
+
+def push_branch(repository, branch):
+    """Push it, and return whether that worked."""
+    changed = repository.git("status", "--porcelain").stdout.splitlines()
+    if changed:
+        say(f"note: {len(changed)} file(s) with changes that are not committed "
+            "are not in it")
+    result = repository.git("push", "-q", "-u", "origin",
+                            f"refs/heads/{branch}:refs/heads/{branch}")
+    if result.returncode:
+        say("the push failed, so no pull request was opened:\n"
+            + (result.stdout + result.stderr).strip())
+    return result.returncode == 0
+
+
+def open_pull(repository, args):
+    base, promoted = repository.base, repository.promoted
+    branch = promoted or repository.git("branch", "--show-current").stdout.strip()
+    there = None
+    try:
+        if not branch:
+            raise Refused("no branch is checked out")
+        if branch in repository.protected and not promoted:
+            raise Refused(f"{branch} is a branch that work lands on; make another "
+                          "one for this work")
+        check_description(args.body_file)
+        subjects = new_subjects(repository, branch)
+        title = title_of(args.title, subjects, branch)
+        there = open_already(repository, branch)
+        if there:
+            raise Refused(f"{there['html_url']} is open already, from this branch")
+    except Refused as why:
+        say(f"refusing: {why}. Nothing was pushed")
+        if there:
+            say("Push to add commits to it. To replace its description:\n  "
+                + shlex.join(["gh", "api", "-X", "PATCH",
+                              f"repos/{repository.slug}/pulls/{there['number']}",
+                              "-F", f"body=@{args.body_file}"]))
         return 1
-    if not promoted:
-        changed = git("status", "--porcelain").stdout.splitlines()
-        if changed:
-            say(f"note: {len(changed)} file(s) with changes that are not committed "
-                "are not in it")
-        result = git("push", "-q", "-u", "origin",
-                     f"refs/heads/{branch}:refs/heads/{branch}")
-        if result.returncode:
-            say("the push failed, so no pull request was opened:\n"
-                + (result.stdout + result.stderr).strip())
-            return 1
+    if not promoted and not push_branch(repository, branch):
+        return 1
     try:
         pull = repository.api("pulls", "POST", title=title, base=base,
                               head=branch, body_file=args.body_file)
@@ -546,8 +581,8 @@ def feedback_key(items):
 
 def visible(text):
     """The text as a person sees it, so that the agent reads the same. Variants of a
-    letter, such as a bold one, become the plain letter, and terminal codes, characters that show
-    nothing, and long runs of combining marks are dropped."""
+    letter, such as a bold one, become the plain letter. Terminal codes, characters that
+    show nothing, and long runs of combining marks are dropped."""
     text = unicodedata.normalize("NFKC", text)
     text = TERMINAL_CODE.sub("", text.replace("\r\n", "\n").replace("\r", "\n"))
     kept, marks = [], 0

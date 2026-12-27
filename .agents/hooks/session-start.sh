@@ -20,8 +20,8 @@
 # asks helen for its newest commit once the files are a week old, and nothing else here
 # uses the network.
 #
-# It is fast and never stops a session: each call is guarded, and it always exits with 0. Without jq it prints the same text as it is, which Claude Code
-# takes too.
+# It is fast and never stops a session: each call is guarded, and it always exits with 0.
+# Without jq it prints the same text as it is, which Claude Code takes too.
 set -uo pipefail
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 
