@@ -42,8 +42,16 @@ stale in the repo until someone regenerates them, and the hand-written prose aro
 9. The PR body's `## Risk and impact` (`wiki/risk-and-impact.md`) rates the promotion as a
    whole: the riskiest promoted change sets the risk, and the blurb names it.
 10. Say which rung you reached (unit tests, ran the CLI, ran in a live harness) for each
-   claim in the PR body. Merge with `gh pr merge` after `just ci-wait`; one confirmation
-   covers the merge.
+   claim in the PR body.
+11. Open the PR, after everything is on `experimental`:
+
+    ```sh
+    python3 .helen/skills/remote/ship/scripts/ship.py open --promote --title "Promote experimental to main" <body-file>
+    ```
+
+    Then run `just ship-ready <n> --promote`, ask the user, and on a yes run the command that
+    it printed. One confirmation covers the merge. It makes a merge commit, and keeps
+    `experimental`. This works in a cloud session too.
 
 ## Do not
 
