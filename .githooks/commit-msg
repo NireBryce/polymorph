@@ -23,11 +23,13 @@ msg_file="$1"
 canonical="Co-Authored-By: Claude"
 pattern='^[Cc]o-[Aa]uthored-[Bb]y:[[:space:]]+Claude([[:space:]]+[^<]*)?([[:space:]]*<[^>]*>)?[[:space:]]*$'
 
-if grep -qE "$pattern" "$msg_file" && ! grep -qxF "$canonical" "$msg_file"; then
+# Each trailer that names Claude is checked, so a wrong one beside a right one counts too.
+if grep -qvxF "$canonical" < <(grep -E "$pattern" "$msg_file"); then
     # Temp file + mv instead of sed -i: BSD sed's "-i -E" eats "-E" as the
     # backup suffix.
     tmp=$(mktemp "${msg_file}.XXXXXX")
-    sed -E "s/${pattern}/${canonical}/" "$msg_file" > "$tmp"
+    sed -E "s/${pattern}/${canonical}/" "$msg_file" \
+        | awk -v canonical="$canonical" '$0 != canonical || !seen++' > "$tmp"
     mv "$tmp" "$msg_file"
     echo "commit-msg: corrected the Co-Authored-By trailer to the canonical form (agent name only -- no model name, no email)" >&2
 fi
@@ -35,8 +37,16 @@ fi
 # Kaomoji and text faces belong in the chat transcript only (AGENTS.md,
 # "Kaomoji and emoji go in the transcript only"). Refused rather than
 # corrected: there is no safe rewrite of a face.
+#
+# The checker comes from the tree being committed to when it has one, else from the
+# checkout this hook lives in: core.hooksPath can be an absolute path that every worktree
+# shares, and a worktree on an older branch has no checker of its own.
 repo_root="$(git rev-parse --show-toplevel)"
-if ! python3 "${repo_root}/.agents/checks/no_faces.py" message "${msg_file}" >&2; then
+no_faces="${repo_root}/.agents/checks/no_faces.py"
+if [ ! -f "${no_faces}" ]; then
+    no_faces="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.agents/checks/no_faces.py"
+fi
+if ! python3 "${no_faces}" message "${msg_file}" >&2; then
     echo "commit-msg: remove the face(s) above from the commit message" >&2
     exit 1
 fi

@@ -847,6 +847,21 @@ class CommitMsgHook(unittest.TestCase):
         msg = "subject\n\nCo-Authored-By: ZCode\n"
         self.assertEqual(self.run_hook(msg), msg)
 
+    def test_a_wrong_trailer_beside_the_canonical_one_is_corrected(self):
+        out = self.run_hook("subject\n\nCo-Authored-By: Claude\n"
+                            "Co-Authored-By: Claude Opus 5 <claude@anthropic.com>\n")
+        self.assertEqual(out, "subject\n\nCo-Authored-By: Claude\n")
+
+    def test_a_tree_without_the_checker_uses_the_one_beside_the_hook(self):
+        scratch = make_repo("no-checker-")
+        self.addCleanup(shutil.rmtree, scratch, ignore_errors=True)
+        message = scratch / "message"
+        for text, status in (("subject\n", 0), ("subject ^_^\n", 1)):  # no-faces: allow
+            message.write_text(text)
+            proc = subprocess.run(["bash", str(self.script), str(message)], cwd=scratch,
+                                  capture_output=True, text=True, timeout=30)
+            self.assertEqual(proc.returncode, status, proc.stderr)
+
     def test_body_untouched(self):
         msg = "subject\n\nBody text.\n"
         self.assertEqual(self.run_hook(msg), msg)
