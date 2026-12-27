@@ -10,8 +10,8 @@ when_to_use: Adding, renaming, or removing a mapping key, a capability, a templa
 
 Any change to what a mapping file or a coverage table may contain, or to
 `Hook`/`Canon`, the canonical payload keys, the adapter's environment
-variables, or the codes `polymorph manage check` emits. These
-live in several files and drift apart silently.
+variables, or the codes `polymorph manage check` emits. They are in several
+files, and no error tells you when one of them was not changed.
 
 ## What changes together
 

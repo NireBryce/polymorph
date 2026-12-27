@@ -29,7 +29,7 @@ Test a candidate against these, in order:
 
 Decisions go in `docs/vocabulary.md`: the winner under "The words" with its
 one-job definition, the losers under "Retired words" with the reason they
-were rejected. A retired word without a recorded reason gets re-proposed.
+were rejected. Without the reason, somebody proposes the same word again.
 
 Plain register: real words doing their ordinary job, no military or gaming
 flavour on a safety-path tool.

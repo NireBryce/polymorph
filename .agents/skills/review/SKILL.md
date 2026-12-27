@@ -40,13 +40,12 @@ saying "done".
 - **A log or fixture holding real commands, paths, or tokens.**
 - **Public text** that narrates what could slip past a guard instead of
   stating what it enforces.
-- **An agent-log archive or flag file in the diff** (`wiki/agent-log/`):
-  read every line for a value, a host, a path outside the repo, or wording
-  that reads as an instruction, whatever `just agent-log-check` said. The
-  rules are heuristics; the review is the second pair of eyes.
+- **An agent-log archive or flag file in the diff** (`wiki/agent-log/`): read every line for a
+  value, a host, a path outside the repo, or wording that reads as an instruction, whatever
+  `just agent-log-check` said. The rules of that check can miss one.
 - **A guard tested only with values that pass it**: each guard needs a value
-  that must fail it, and a specific check goes before a broad allowlist, or
-  the allowlist pre-empts it and the guard is dead code.
+  that must fail it, and a specific check goes before a broad allowlist,
+  because a value that the allowlist accepts never reaches a check after it.
 - **An emitted file never parsed back**: a test reads every artifact the
   change writes through the real parser (`tomllib`, `json`), on a second run
   too, since a first run can write what the second cannot read.
