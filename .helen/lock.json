@@ -1,7 +1,8 @@
 {
-  "commit": "7d76e94a0720a4c15585b27a2a4fc079589922e35f07f001f9c8e8398e7995dd",
+  "commit": "106b728178bf8599ff715a14346e33084a8c3a3cf5d10ccbe33ee16af891fd68",
+  "updated": "2026-12-27",
   "files": {
-    "helen.py": "74461c86191ebdd15ae25a87d39f5ecb19aaac17e716741094c47cee963975e0",
+    "helen.py": "bc6a1857bf3ac0e835024370203fe9f1773f14f14c450761f2087d0f64f50851",
     "skills/remote/boyscouting/SKILL.md": "d29750ca27817fb67c348ad7f0e883136d3800199d2b96833f8ac9d72e865ded",
     "skills/remote/docs-sync/SKILL.md": "8bfc2b4d2ecac9e2dc205004e92229652e0af2f833c56cf4c163994313828f49",
     "skills/remote/guards-without-hooks/SKILL.md": "7fc2459f71c41020e4da776f99b07303a7d6edf15d28b93cab85d754556f41dc",
@@ -17,6 +18,8 @@
     "skills/remote/propose-issue/scripts/check_draft.py": "e4c4e2ad6a9311bc0c8cc7a48d0ef93df0952fc5055816dbfb859d0ad6c2e58b",
     "skills/remote/propose-issue/scripts/find_issues.py": "a4a58301ec20e56b18184e8956dea720e635b277dfada37446c5e4a46df739e1",
     "skills/remote/record-a-lesson/SKILL.md": "3b2dedecc3d6b41c8aac879dd51f99d8303e70bdd1c668be5ea73a857927cf9a",
+    "skills/remote/repo-status/SKILL.md": "93107206c9ffcbca47c968490e03fb4de05f187bc5c6b04189795758cdb726e0",
+    "skills/remote/repo-status/scripts/repo_status.py": "dbcb88c31e505aed170c2a4aa086b7738f529516bdf28cbbd23fbb3392661c53",
     "skills/remote/ship/SKILL.md": "9f5440d06201c39e57fd2269775101e965799ccf597cf227919358ecf39afcbb",
     "skills/remote/ship/scripts/ship.py": "f8064f1d8e9a337e7b607e17f9b70c1783779987a1b39b2d24f36512d946ba98",
     "skills/remote/use-a-worktree/SKILL.md": "05d3a7c60dc7300986ca70602302075b7d4c5e5cd200390de55201fdc869770b",
