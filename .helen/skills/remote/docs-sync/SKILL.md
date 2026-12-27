@@ -72,7 +72,7 @@ the same change, and a reviewer can check the two together.
      and run what generates it.
    - A page can have a second version, such as a short one for agents. Edit both. Where a
      check compares their dates, do not satisfy it with a new date alone: that hides
-     exactly what it is for.
+     the difference that the check is there to find.
 
 5. **Add what is new** where a reader would look for it: a new command, option, skill or
    doc in the list that holds the others, and a new term where it is defined.
@@ -94,7 +94,7 @@ those. Correct relative links in the moved file too, because its depth can have 
 
 - **A check says that a generated part is stale.** Run what generates it. Do not edit it
   by hand.
-- **The search finds too much.** Search for a longer phrase from the old text, and not
-  for fewer places.
+- **The search finds too much.** Search for a longer phrase from the old text. Do not
+  search fewer files.
 - **A doc was wrong before your change.** Correct it if it is beside what you edit, and
   say so. Otherwise use skill `propose-issue`.

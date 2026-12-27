@@ -75,8 +75,10 @@ def find_sites(source):
     return sorted(sites)
 
 
-def count_by_file(files):
-    counts = {}
+def sites_by_file(files):
+    """{file: its sites}, without the files that have none. A file that cannot be read
+    is named, and the others are read all the same."""
+    found = {}
     for name in files:
         try:
             sites = find_sites((REPO / name).read_text())
@@ -84,8 +86,12 @@ def count_by_file(files):
             print(f"short_names: skipped {name}: {error}", file=sys.stderr)
             continue
         if sites:
-            counts[name] = len(sites)
-    return counts
+            found[name] = sites
+    return found
+
+
+def count_by_file(files):
+    return {name: len(sites) for name, sites in sites_by_file(files).items()}
 
 
 def load_baseline():
@@ -95,6 +101,7 @@ def load_baseline():
 
 
 def write_baseline(counts):
+    BASELINE.parent.mkdir(parents=True, exist_ok=True)
     BASELINE.write_text(json.dumps(dict(sorted(counts.items())), indent=2) + "\n")
 
 
@@ -126,10 +133,9 @@ def cmd_check():
 
 
 def cmd_list(paths):
-    files = paths or tracked_python_files()
     shown = 0
-    for name in files:
-        for line, variable in find_sites((REPO / name).read_text()):
+    for name, sites in sites_by_file(paths or tracked_python_files()).items():
+        for line, variable in sites:
             print(f"{name}:{line}: {variable}")
             shown += 1
     print(f"{shown} site(s)", file=sys.stderr)

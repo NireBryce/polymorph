@@ -66,11 +66,15 @@ A rewrite can also change what a sentence says, which is worse than leaving it a
    Do not search for words instead of reading. Most of the problems below contain no typical
    word that you could search for.
 
-   For the comments in code, this prints each comment and docstring with its file and line:
+   For the comments in Python, shell and Nix files, this prints each comment and docstring
+   with its file and line:
 
    ```sh
    python3 <skill>/scripts/comments.py --repo <repo> [<path> ...]
    ```
+
+   In shell and Nix files, it leaves out a comment that follows code on the same line, and in
+   Nix files a `/* */` comment. It ignores all other files. Read those comments yourself.
 
 4. **Rewrite each sentence that fails the test.** "What to rewrite" shows the common problems.
    Make the smallest edit that solves the problem. Do not add content, and do not move sections

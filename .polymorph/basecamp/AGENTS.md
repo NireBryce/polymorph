@@ -103,12 +103,12 @@ just short-names [list PATH | update]   # where the one-letter names are; `updat
 just self-check      # dogfood: shipped mappings validate, fixtures pass, this repo's own agent layout has no coverage gaps
 just scenarios       # replay .polymorph/basecamp/scenarios.toml's hook scenarios against this repo's guard (needs jq); preflight runs them inside guards-test
 just agent-log ARGS  # the agent log: add, read, archive, prune, flag, resolve (style guide: backchannel's `style-guide.md`); `just agent-log-check` re-runs its rules over the committed archive; `just vendor-backchannel` refreshes the copy after `nix flake update backchannel`
-just helen ARGS      # the skills shared through helen: `sync --update` fetches newer ones (network); `just helen-check` fails when a copy was edited
+just helen ARGS      # what helen writes here: `sync --all --update` fetches newer versions of all of it (network); `just helen-check` fails when a copy was edited
 just preflight       # test + guards-test + docs + lint + check + self-check + agent-log-check + helen-check: what CI runs
 just reference       # rewrite docs/usage.md and man/polymorph.1 from the argparse parser (just reference-check: fail if stale)
 just install-hooks   # point git at .githooks (pre-commit runs docs and lint; commit-msg fixes the Claude trailer and refuses faces); the SessionStart hook does this when it is unset
 just ci-wait [PR|BRANCH]   # wait for CI on the head commit: prints `sha7 status conclusion` and mergeStateStatus; exit 0 only if the PR head is the branch's tip on origin (or --expect-sha), success, and CLEAN (--timeout, default 900s)
-just ship-ready PR   # wait for CI, check that a PR can land on experimental (green, CLEAN, comments read), and print the ship-land command; changes nothing
+just ship-ready PR   # wait for CI, check that a PR can land on experimental (green, CLEAN, comments read), and print the ship-land command; changes nothing. `--promote` is for the PR from `experimental` to `main`
 just ship-land PR --head SHA   # after a yes: check again, merge pinned to that head, sync the base branch --ff-only, delete branch and worktree; closes the issues the PR body names with Closes/Fixes/Resolves #N
 python3 scripts/run_recipe.py [RECIPE ...]   # without just: lists or runs justfile recipes (same file, same order); `preflight` is what CI runs
 ```
@@ -141,12 +141,12 @@ exit status separately, or use `set -o pipefail`.
 | `discover.py` | log a live harness's payloads (redacted by default) and draft a mapping |
 | `src/polymorph/mappings/NAME.toml` | built-in per-harness mappings |
 | `src/polymorph/fixtures/NAME/*.json` | one payload/answer fixture per mapping per case |
-| `scripts/` | `ci_wait.py`: the `just ci-wait` recipe, which skill `promote-to-main` uses, tested with a fake `gh` and `git` on PATH (`tests/stubtools.py`); `gen_reference.py`: writes `docs/usage.md` and `man/polymorph.1` from the argparse parser (`just reference`); `self_check.py`: `just self-check`; `run_recipe.py`: runs justfile recipes where `just` is not installed (refuses syntax beyond the subset the justfile uses, so recipe logic lives here) |
+| `scripts/` | `ci_wait.py`: the `just ci-wait` recipe, which needs the `gh pr` commands that a cloud session refuses, tested with a fake `gh` and `git` on PATH (`tests/stubtools.py`); `gen_reference.py`: writes `docs/usage.md` and `man/polymorph.1` from the argparse parser (`just reference`); `self_check.py`: `just self-check`; `run_recipe.py`: runs justfile recipes where `just` is not installed (refuses syntax beyond the subset the justfile uses, so recipe logic lives here) |
 | `vendor/backchannel/` | the agent log (`just agent-log`, `just agent-log-check`), copied from the NireBryce/backchannel commit `flake.lock` pins by `scripts/vendor_backchannel.py` (`just vendor-backchannel`); `checks.backchannel-vendored` in `flake.nix` fails when the copy drifts; its README lists every file here that references the log; this repo's conventions for it are in `.agent-log.toml` |
 | `.agents/checks/` | helen writes these: `no_faces.py` (kaomoji and text faces in files, commit messages, PR bodies), `short_names.py` (one-letter names; its baseline, `scripts/short-names-baseline.json`, only shrinks), `check_trailers.py` (CI: the Claude trailer on a PR's commits). Their tests are in helen |
 | `tests/` | `test_*.py` unit tests, `fixture_repo/` a sample agent config, `docs.py` the doc checks, `hooks/test_guards.py` the hook fixtures (`just guards-test`; not under `just test`) |
 | `docs/` | `SPEC.md` (contract), `cli.md`, notes on observed harnesses |
-| `wiki/` | `agents-lessons-learned.md` (mistakes, one line each, with its Home), `patterns.md` (how the repo is developed with agents), `code-style.md`, `risk-and-impact.md` (the 1-10 scale every PR body and change-proposing issue ends with), `behavior-NAME.md` (what a harness reads and how its hooks behave, gathered before its modules are written), and `agent-log/BRANCH.log` (the committed archive of the agent log, written by `just agent-log archive`) |
+| `wiki/` | `agents-lessons-learned.md` (mistakes, one numbered line each, with its Home; cite one as `§3`), `patterns.md` (how the repo is developed with agents), `code-style.md`, `risk-and-impact.md` (the 1-10 scale every PR body and change-proposing issue ends with), `behavior-NAME.md` (what a harness reads and how its hooks behave, gathered before its modules are written), and `agent-log/BRANCH.log` (the committed archive of the agent log, written by `just agent-log archive`) |
 | `.helen/` | what is shared with other repos: `config.toml` lists the skills, and has a table each for `actions`, `templates`, `hooks`, and `checks`; `skills/extensions/` holds what is true only here |
 | `.github/` | CI (`check.yml` runs `just preflight`), the weekly `flake.lock` PR (`update-flake-lock.yml`, which also refreshes `vendor/backchannel/`, and merges once `preflight` passes; one that is open the next day failed it), PR and issue templates. helen writes the updater, the PR template, `bug_report.yml`, and `config.yml`; `harness-report.yml` is this repo's own |
 | `.agents/settings.json`, `.agents/hooks/` | this repo's own Claude Code settings (`.claude/settings.json` links to it): the trailer, `skillOverrides` turning off Claude Code's built-in `ship-local` so the repo's `ship` is listed, and two hooks: `session-start.sh` (branch, worktree, dirty count; sets `core.hooksPath`) and `git-guard-pretooluse.sh` (denies a destructive git command on a dirty tree, asks on force push, `branch -D`, `stash drop`, and the like). helen writes both, and the guard's helpers `heredoc_data.py` and `shell_vars.py`, so a fix goes to helen. `session-start-extra` is this repo's own: `session-start.sh` adds what it prints |
@@ -177,7 +177,7 @@ exit status separately, or use `set -o pipefail`.
 | `handoff` | ending a session with a PR whose body is the handoff note |
 | `guards-without-hooks` | asking the git guard about a command, in a harness that does not run the hooks |
 
-`use-a-worktree`, `propose-issue`, `boyscouting`, `investigate-bug`, `handoff`, `plain-prose`, `docs-sync`, `guards-without-hooks`, and `ship` are links to copies of
+`use-a-worktree`, `propose-issue`, `boyscouting`, `investigate-bug`, `handoff`, `plain-prose`, `docs-sync`, `guards-without-hooks`, `record-a-lesson`, and `ship` are links to copies of
 [helen](https://github.com/NireBryce/helen)'s skills in `.helen/skills/remote/`. Do not edit
 a copy: `just helen-check` fails on it. Put what is true only here in
 `.helen/skills/extensions/<name>.md`, which the skill's first step reads.

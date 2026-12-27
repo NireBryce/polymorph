@@ -390,7 +390,7 @@ class GitGuardPreToolUse(GuardCase):
                        cwd=self.repo())
 
     def test_inherited_git_dir_ignored(self):
-        # agent-lessons-learned §44: an inherited GIT_DIR retargets git. The hook
+        # An inherited GIT_DIR retargets git (a lesson from nixos-configs). The hook
         # clears it, so the status is the target repo's, not GIT_DIR's.
         clean, dirty = self.repo(), self.repo()
         (dirty / "tracked.txt").write_text("changed\n")
@@ -517,14 +517,15 @@ class GitGuardPreToolUse(GuardCase):
                     "git checkout --pathspec-from-file main",
                     "git checkout HEAD --pathspec-from-file=list.txt",
                     "git rm -f --pathspec-from-file=list.txt",
-                    "git rm -f --pathspec-from-file other.txt"):
+                    "git rm -f --pathspec-from-file other.txt",
+                    "git restore --pathspec-from-file=list.txt",
+                    "git restore --pathspec-from-file list.txt"):
             self.assertDeny(self.script, cmd, "tracked.txt", cwd=repo)
-        for cmd in ("git restore --pathspec-from-file=list.txt",
-                    "git restore --pathspec-from-file list.txt",
-                    "git restore --staged --pathspec-from-file=list.txt"):
-            self.assertAsk(self.script, cmd, cwd=repo)
         clean_repo = self.repo()
         (clean_repo / "list.txt").write_text("tracked.txt\n")
+        for cmd in ("git restore --pathspec-from-file=list.txt",
+                    "git restore --staged --pathspec-from-file=list.txt"):
+            self.assertAsk(self.script, cmd, cwd=clean_repo)
         for cmd in ("git checkout --pathspec-from-file=list.txt",
                     "git checkout --pathspec-from-file list.txt",
                     "git rm -f --pathspec-from-file list.txt"):
@@ -656,11 +657,12 @@ class GitGuardPreToolUse(GuardCase):
     def test_restore_dot_trips(self):
         # The modern spelling of `checkout -- .` -- added 2026-09-29; the
         # original hook covered only the checkout spelling.
-        self.assertAsk(self.script, "git restore .")
+        self.assertAsk(self.script, "git restore .", cwd=self.repo())
 
     def test_restore_worktree_flag_trips(self):
-        self.assertAsk(self.script, "git restore --worktree .")
-        self.assertAsk(self.script, "git restore -w some-file.txt")
+        repo = self.repo()
+        self.assertAsk(self.script, "git restore --worktree .", cwd=repo)
+        self.assertAsk(self.script, "git restore -w some-file.txt", cwd=repo)
 
     def test_restore_staged_dot_asks(self):
         # `--staged .` only unstages, but it trips anyway. The original
@@ -682,14 +684,18 @@ class GitGuardPreToolUse(GuardCase):
         # restore later in it. The dot-target regex is segment-scoped
         # ([^;|&]*), so the second restore's bare dot is still visible.
         self.assertAsk(self.script,
-                       "git restore --staged file1 && git restore .")
-        self.assertAsk(self.script, "git restore . && echo --staged")
+                       "git restore --staged file1 && git restore .",
+                       cwd=self.repo())
+        self.assertAsk(self.script, "git restore . && echo --staged",
+                       cwd=self.repo())
 
-    def test_restore_single_file_passes(self):
-        # Same granularity as checkout: single-file restores pass, exactly
-        # like `git checkout -- <file>` does; a bare-dot target or an
-        # explicit --worktree/-w flag is what asks.
-        self.assertPass(self.script, "git restore some-file.txt")
+    def test_restore_is_decided_by_the_state_of_its_paths(self):
+        # The same as `git checkout -- <file>`: a file without changes passes.
+        repo = self.dirty_repo()
+        self.assertPass(self.script, "git restore other.txt", cwd=repo)
+        for cmd in ("git restore tracked.txt", "git restore .",
+                    "git restore --source HEAD tracked.txt"):
+            self.assertDeny(self.script, cmd, "tracked.txt", cwd=repo)
 
     def test_worktree_remove_force_trips(self):
         self.assertAsk(self.script, "git worktree remove --force /tmp/wt-x")

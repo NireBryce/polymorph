@@ -21,7 +21,8 @@ The delimiter must be quoted (`'WORD'` or `"WORD"`): with a bare WORD the
 shell still expands `$(...)` and backticks in the body, so it is not data.
 
 The line may not hold `|`, `;`, `&`, `(`, `)`, `$(`, a backtick or a
-second `<<`, so the body feeds that one command. The one exception is a
+second `<<`, and the line before it may not end with a backslash, so the
+body feeds that one command. The one exception is a
 `|| exit` or `|| exit N` right after the delimiter, which only stops the
 call when the commit fails. The terminator must be a
 line of WORD alone (tabs allowed before it with `<<-`); with none, the
@@ -79,7 +80,8 @@ def strip(command):
         line = lines[index]
         out.append(line)
         index += 1
-        found = message_heredoc(line)
+        goes_on = len(out) > 1 and out[-2].endswith("\\")
+        found = None if goes_on else message_heredoc(line)
         if found is None:
             continue
         word, tabs_allowed = found

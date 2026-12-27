@@ -63,9 +63,10 @@ the session started in. Use its path as `<repo>` in every command below.
    script uses the branch `origin/HEAD` names, which can be out of date in an
    old clone.
 
-   The default location is `<repo>/.claude/worktrees/`. If the script refuses
-   because git does not ignore that directory, pass `--root <dir>` with your
-   scratch directory, or `/tmp` if you have none.
+   The default location is `.claude/worktrees/` in the main checkout. The
+   variable `$AGENT_SCRATCH`, or `root` in the config, changes it. If the script
+   refuses because git does not ignore that directory, pass `--root <dir>` with
+   your scratch directory, or `/tmp` if you have none.
 
 3. **Confirm where you are** before any command that changes state:
 
@@ -93,11 +94,15 @@ the session started in. Use its path as `<repo>` in every command below.
    python3 <skill>/scripts/worktree.py --repo <repo> prune --yes
    ```
 
-   Pass the same `--root` as in step 2. `prune` keeps a worktree with
-   uncommitted changes or unlanded commits, and one touched in the last hour
-   that has no commits. An abandoned branch with commits is yours to remove by
-   hand: `git -C <repo> worktree remove <worktree>`, then `git -C <repo> branch
-   -D <branch>`. Git refuses to delete a branch while a worktree has it checked
+   Pass the same `--root` as in step 2. If you passed `<base>` there, add
+   `--base <base>`, or `prune` compares with another branch and calls landed
+   work `NOT landed`. `prune` keeps a worktree with uncommitted changes or
+   unlanded commits, and one touched in the last hour that has no commits. It
+   also keeps a branch whose several commits landed as one squashed commit,
+   because it compares commit by commit. Check that the work is in the base.
+   That branch, or an abandoned one with commits, is yours to remove by hand:
+   `git -C <repo> worktree remove <worktree>`, then `git -C <repo> branch -D
+   <branch>`. Git refuses to delete a branch while a worktree has it checked
    out.
 
 ## Other cases

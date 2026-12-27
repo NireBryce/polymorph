@@ -61,7 +61,7 @@ agent-log-check:
 vendor-backchannel *args:
     python3 scripts/vendor_backchannel.py "$@"
 
-# The skills shared through github.com/NireBryce/helen: check the copies, or fetch newer ones (`just helen sync --update`, network)
+# What github.com/NireBryce/helen writes here: check the copies, or fetch newer versions of all of it (`just helen sync --all --update`, network)
 helen *args:
     python3 .helen/helen.py "$@"
 
