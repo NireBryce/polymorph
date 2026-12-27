@@ -96,7 +96,7 @@ loadout manager (its role), onboarding run, gap report — is fixed in
 just                 # list recipes
 just test            # the unit tests: PYTHONPATH=src python3 -m unittest discover -s tests
 just check           # nix flake check: builds the package and runs the tests in the sandbox
-just docs            # skills listed, links resolve, every CLI subcommand documented, banner, no home paths, YAML values YAML can parse
+just docs            # skills listed, links resolve, every CLI subcommand documented, banner, no home paths, YAML values YAML can parse, steps of skills that exist
 just lint            # byte-compile, stdlib-only imports, no committed build output, no kaomoji or text faces, no new one-letter names
 just guards-test     # the agent hook fixtures (.agents/hooks, .githooks): bash, jq and git against throwaway repos, plus this repo's scenarios.toml; about a minute, so not in `just test`
 just short-names [list PATH | update]   # where the one-letter names are; `update` rewrites the shrink-only baseline after you clean one
@@ -144,7 +144,7 @@ exit status separately, or use `set -o pipefail`.
 | `src/polymorph/fixtures/NAME/*.json` | one payload/answer fixture per mapping per case |
 | `scripts/` | `ci_wait.py`: the `just ci-wait` recipe, which needs the `gh pr` commands that a cloud session refuses, tested with a fake `gh` and `git` on PATH (`tests/stubtools.py`); `gen_reference.py`: writes `docs/usage.md` and `man/polymorph.1` from the argparse parser (`just reference`); `self_check.py`: `just self-check`; `run_recipe.py`: runs justfile recipes where `just` is not installed (refuses syntax beyond the subset the justfile uses, so recipe logic lives here) |
 | `vendor/backchannel/` | the agent log (`just agent-log`, `just agent-log-check`), copied from the NireBryce/backchannel commit `flake.lock` pins by `scripts/vendor_backchannel.py` (`just vendor-backchannel`); `checks.backchannel-vendored` in `flake.nix` fails when the copy drifts; its README lists every file here that references the log; this repo's conventions for it are in `.agent-log.toml` |
-| `.agents/checks/` | helen writes these: `no_faces.py` (kaomoji and text faces in files, commit messages, PR bodies), `short_names.py` (one-letter names; its baseline, `scripts/short-names-baseline.json`, only shrinks), `check_trailers.py` (CI: the Claude trailer on a PR's commits). Their tests are in helen |
+| `.agents/checks/` | helen writes these: `no_faces.py` (kaomoji and text faces in files, commit messages, PR bodies), `short_names.py` (one-letter names; its baseline, `scripts/short-names-baseline.json`, only shrinks), `step_refs.py` (a doc that names a step of a skill has to name one that exists; in `just docs`), `check_trailers.py` (CI: the Claude trailer on a PR's commits). Their tests are in helen |
 | `tests/` | `test_*.py` unit tests, `fixture_repo/` a sample agent config, `docs.py` the doc checks, `hooks/test_guards.py` the hook fixtures (`just guards-test`; not under `just test`) |
 | `docs/` | `SPEC.md` (contract), `cli.md`, notes on observed harnesses |
 | `wiki/` | `agents-lessons-learned.md` (mistakes, one numbered line each, with its Home; cite one as `§3`), `patterns.md` (how the repo is developed with agents), `code-style.md`, `risk-and-impact.md` (the 1-10 scale every PR body and change-proposing issue ends with), `behavior-NAME.md` (what a harness reads and how its hooks behave, gathered before its modules are written), and `agent-log/BRANCH.log` (the committed archive of the agent log, written by `just agent-log archive`) |
