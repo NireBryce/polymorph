@@ -135,7 +135,7 @@ how commits and pull requests are written.
 
 - It never forces a push, and never pushes a protected branch or `<base>`.
 - It never deletes a branch from another repository, a protected branch, or a
-  branch that has commits which did not land.
+  branch that has commits which did not land. With `--promote`, it deletes no branch.
 - It never deletes a branch on `origin` that moved after the merge, or that an
   open pull request is based on.
 - It never discards uncommitted changes, and it never moves another checkout that
@@ -153,6 +153,27 @@ deleted. `ready` names each pull request that is based on the branch. Unless
 after the base of the upper one was changed: a
 rebase makes new commits, and the upper one would conflict with them. Each one has
 its own question.
+
+## Promoting one branch to another
+
+Some repositories have a second branch that stays, such as `main`, and bring the branch
+that work lands on to it from time to time. Do this only when the user asks for it. The
+extension says what has to be true first.
+
+The branch is `promote-to` in the `[ship]` table. Add `--promote` to each command:
+
+```sh
+python3 <skill>/scripts/ship.py open --promote --title "<title>" <body-file>
+python3 <skill>/scripts/ship.py ready <pr> --promote
+```
+
+Then follow steps 5 to 9. `ready` prints the `land` command with `--promote`. These things
+differ:
+
+- The question is whether to merge it. Both branches stay.
+- `open` pushes nothing, so everything has to be on `<base>` already.
+- It is always a merge commit. A rebase would make new commits, and the two branches would
+  never have the same ones again.
 
 ## If something fails
 

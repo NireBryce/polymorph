@@ -7,6 +7,7 @@ yes.
                      [--timeout SECONDS] [--interval SECONDS]
   ship.py land <pr> --head <commit> [--repo DIR] [--base BRANCH]
                      [--feedback KEY]
+  ship.py open | ready | land ... --promote
 
 `open` pushes the branch that is checked out, sets its upstream, and opens a pull
 request to the base branch with the text of the file as its description. The
@@ -55,12 +56,26 @@ comments are not the set that the key names, so that nothing lands unseen.
 A merge that fails changes nothing else. A later step that fails does not stop
 the others, and what is left is printed as commands.
 
+With --promote, all three handle the pull request that brings the branch that work lands on
+to a second branch, `promote-to` in the settings, such as from `experimental` to `main`.
+Both branches stay. So these things differ:
+  - `open` pushes nothing. It uses what `origin` has of the two branches;
+  - `ready` and `land` refuse a pull request from any other branch. They also refuse when
+    GitHub would delete the branch after the merge, because the repository deletes merged
+    branches and nothing protects this one;
+  - `land` always makes a merge commit. A rebase would make new commits, and the two
+    branches would never agree again. It deletes no branch, and it checks that the branch
+    is still on `origin`.
+Without --promote, such a pull request is refused.
+
 Settings come from the [ship] table of `.helen/config.toml` or
 `.agents/.helen/config.toml` in the repository. All are optional:
 
   repo             owner/name on GitHub; default: the `origin` remote
   base             the branch that work lands on; default: the default branch
                    of `origin`
+  promote-to       the branch that `base` is promoted to; default: none, and then
+                   --promote is refused
   protected        more branches that are never deleted; default: none. `main`,
                    `master` and the default branch always are
   method           "auto" (as above), "merge", "rebase" or "squash"
@@ -90,7 +105,7 @@ import unicodedata
 from pathlib import Path
 
 CONFIG_PATHS = (".helen/config.toml", ".agents/.helen/config.toml")
-DEFAULTS = {"repo": "", "base": "", "protected": [], "method": "auto",
+DEFAULTS = {"repo": "", "base": "", "promote-to": "", "protected": [], "method": "auto",
             "checks": True, "remove-worktree": False}
 METHODS = ("auto", "merge", "rebase", "squash")
 ALWAYS_PROTECTED = {"main", "master"}
@@ -163,7 +178,7 @@ def reason(result):
 class Repository:
     """The checkout this runs from, its settings, and its GitHub repository."""
 
-    def __init__(self, directory, base):
+    def __init__(self, directory, base, promote=False):
         result = run(["git", "-C", directory, "rev-parse", "--show-toplevel"])
         if result.returncode:
             sys.exit(f"refusing: {directory} is not in a git working tree")
@@ -172,10 +187,20 @@ class Repository:
         self.slug = self.settings["repo"] or self.origin_slug()
         if not re.fullmatch(SLUG, self.slug):
             sys.exit(f"refusing: repo {self.slug!r} is not owner/name")
-        self.default = self.api("")["default_branch"]
-        self.base = base or self.settings["base"] or self.default
-        self.protected = {*ALWAYS_PROTECTED, self.default, self.base,
+        about = self.api("")
+        self.default = about["default_branch"]
+        self.deletes_merged = about.get("delete_branch_on_merge", False)
+        landing = self.settings["base"] or self.default
+        self.base = base or landing
+        self.protected = {*ALWAYS_PROTECTED, self.default, self.base, landing,
                           *self.settings["protected"]}
+        # The branch that --promote brings to another one, or "".
+        self.promoted = landing if promote else ""
+        if promote:
+            self.base = self.settings["promote-to"]
+            if self.base in ("", landing):
+                sys.exit("refusing: for --promote, set `promote-to` in [ship] to the "
+                         f"branch that {landing} is promoted to")
 
     def git(self, *args, cwd=None):
         return run(["git", "-C", cwd or self.top, *args])
@@ -295,11 +320,11 @@ def refuse(why):
 
 
 def open_pull(repository, args):
-    git, base = repository.git, repository.base
-    branch = git("branch", "--show-current").stdout.strip()
+    git, base, promoted = repository.git, repository.base, repository.promoted
+    branch = promoted or git("branch", "--show-current").stdout.strip()
     if not branch:
         return refuse("no branch is checked out")
-    if branch in repository.protected:
+    if branch in repository.protected and not promoted:
         return refuse(f"{branch} is a branch that work lands on; make another "
                       "one for this work")
     try:
@@ -315,12 +340,14 @@ def open_pull(repository, args):
     if tip == "":
         return refuse(f"origin has no branch {base}")
     # Named in full, because a clone of one branch does not fetch the others.
-    result = git("fetch", "-q", "origin",
-                 f"+refs/heads/{base}:refs/remotes/origin/{base}")
-    if result.returncode:
-        return refuse(f"cannot fetch {base}: {reason(result)}")
+    for name in filter(None, (base, promoted)):
+        result = git("fetch", "-q", "origin",
+                     f"+refs/heads/{name}:refs/remotes/origin/{name}")
+        if result.returncode:
+            return refuse(f"cannot fetch {name}: {reason(result)}")
+    tip = f"refs/remotes/origin/{promoted}" if promoted else "HEAD"
     subjects = git("log", "--format=%s",
-                   f"refs/remotes/origin/{base}..HEAD").stdout.splitlines()
+                   f"refs/remotes/origin/{base}..{tip}").stdout.splitlines()
     if not subjects:
         return refuse(f"{branch} has no commit that {base} lacks")
     if args.title is None and len(subjects) > 1:
@@ -337,16 +364,17 @@ def open_pull(repository, args):
         say("Push to add commits to it. To replace its description:\n  "
             + shlex.join(edit))
         return 1
-    changed = git("status", "--porcelain").stdout.splitlines()
-    if changed:
-        say(f"note: {len(changed)} file(s) with changes that are not committed "
-            "are not in it")
-    result = git("push", "-q", "-u", "origin",
-                 f"refs/heads/{branch}:refs/heads/{branch}")
-    if result.returncode:
-        say("the push failed, so no pull request was opened:\n"
-            + (result.stdout + result.stderr).strip())
-        return 1
+    if not promoted:
+        changed = git("status", "--porcelain").stdout.splitlines()
+        if changed:
+            say(f"note: {len(changed)} file(s) with changes that are not committed "
+                "are not in it")
+        result = git("push", "-q", "-u", "origin",
+                     f"refs/heads/{branch}:refs/heads/{branch}")
+        if result.returncode:
+            say("the push failed, so no pull request was opened:\n"
+                + (result.stdout + result.stderr).strip())
+            return 1
     try:
         pull = repository.api("pulls", "POST", title=title, base=base,
                               head=branch, body_file=args.body_file)
@@ -354,12 +382,15 @@ def open_pull(repository, args):
         # The answer can be lost after GitHub has opened it.
         pull = open_already(repository, branch)
         if not pull:
-            say(f"{branch} is pushed, and no pull request was opened: {error}")
+            say(("" if promoted else f"{branch} is pushed, and ")
+                + f"no pull request was opened: {error}")
             return 1
     command = ["python3", os.path.abspath(__file__), "ready",
                str(pull["number"]), "--repo", repository.top]
     if args.base:
         command += ["--base", args.base]
+    if promoted:
+        command += ["--promote"]
     say(f"opened {pull['html_url']}\n  {title}\n  {base} <- {branch}, "
         f"{len(subjects)} commit(s)\nTo check that it can land:\n  "
         f"{shlex.join(command)}")
@@ -373,9 +404,13 @@ def shape_problems(repository, pull):
     if pull["state"] != "open":
         return ["it is " + ("merged already" if pull.get("merged")
                             else pull["state"])]
-    found = []
+    found, promoted = [], repository.promoted
     if pull.get("draft"):
         found.append("it is a draft")
+    if not promoted and pull["head"]["ref"] == repository.base \
+            and pull["base"]["ref"] == repository.settings["promote-to"]:
+        return [*found, f"to promote {repository.base} to {pull['base']['ref']}, "
+                        "pass --promote"]
     if pull["base"]["ref"] != repository.base:
         found.append(f"it goes to {pull['base']['ref']}, not "
                      f"{repository.base}; for a stacked pull request pass "
@@ -384,6 +419,14 @@ def shape_problems(repository, pull):
     # A deleted fork has no repo at all.
     if (head.get("repo") or {}).get("id") != pull["base"]["repo"]["id"]:
         found.append("its branch is in another repository")
+    elif promoted:
+        if head["ref"] != promoted:
+            found.append(f"its branch is {head['ref']}, and a promotion comes from "
+                         f"{promoted}")
+        elif repository.deletes_merged \
+                and not repository.api(f"branches/{promoted}").get("protected"):
+            found.append(f"GitHub would delete {promoted} after the merge. Protect it, or "
+                         "turn off the deletion of merged branches")
     elif head["ref"] in repository.protected \
             or head["ref"] == pull["base"]["ref"]:
         found.append(f"its branch {head['ref']} is protected, and landing "
@@ -544,6 +587,8 @@ def show_feedback(items, owner):
 # ---- ready -----------------------------------------------------------------
 
 def merge_method(repository, pull):
+    if repository.promoted:
+        return "merge"
     chosen = repository.settings["method"]
     if chosen != "auto":
         return chosen
@@ -582,12 +627,14 @@ def ready(repository, args):
     if pull["state"] == "open" and ahead not in ("", "0"):
         say(f"note: {ahead} local commit(s) on {branch} are not pushed, and "
             "would not land")
-    stacked = repository.based_on(branch) if pull["state"] == "open" else []
+    # Every open pull request goes to a branch that is promoted, and it stays.
+    alone = pull["state"] == "open" and not repository.promoted
+    stacked = repository.based_on(branch) if alone else []
     if stacked:
         say("note: pull request " + ", ".join(map(str, stacked))
             + f" is based on {branch}. Before this one lands, change its base "
               f"to {repository.base}")
-    if pull["state"] == "open":
+    if alone:
         for number in repository.also_in(pull):
             if number not in stacked:
                 say(f"note: pull request {number} has these commits too")
@@ -610,8 +657,11 @@ def ready(repository, args):
         command += ["--base", args.base]
     if items:
         command += ["--feedback", key]
-    say("\nREADY. Show this to the user, and ask whether to merge it and "
-        f"delete {branch}.\nOnly after a yes:\n  {shlex.join(command)}")
+    if repository.promoted:
+        command += ["--promote"]
+    say("\nREADY. Show this to the user, and ask whether to merge it"
+        + (f". {branch} is kept" if repository.promoted else f" and delete {branch}")
+        + f".\nOnly after a yes:\n  {shlex.join(command)}")
     return 0
 
 
@@ -757,6 +807,19 @@ class Cleanup:
                        else f"{branch} is still on origin", "git", "-C",
                        repository.top, *delete, failed=True)
 
+    def check_kept(self):
+        time.sleep(2 * PAUSE)       # GitHub deletes a merged branch a moment later
+        tip = self.repository.remote_head(self.branch)
+        if tip:
+            say(f"kept {self.branch}")
+        elif tip is None:
+            self.leave("cannot read origin, so check that it still has "
+                       f"{self.branch}", failed=True)
+        else:
+            self.leave(f"{self.branch} is gone from origin. Put it back, and protect it "
+                       "on GitHub", "git", "-C", self.repository.top, "push", "origin",
+                       f"{self.commit}:refs/heads/{self.branch}", failed=True)
+
     def close_issues(self, merged_as):
         numbers = dict.fromkeys(CLOSES.findall(
             UNREAD.sub(" ", self.pull.get("body") or "")))
@@ -781,10 +844,14 @@ class Cleanup:
         # Named in full, because a clone of one branch does not fetch the others.
         if self.step(f"fetched {self.base}", "fetch", "-q", "origin",
                      f"+refs/heads/{self.base}:refs/remotes/origin/{self.base}"):
-            self.free_branch()
+            if not self.repository.promoted:
+                self.free_branch()
             self.update_base()
-        self.delete_local()
-        self.delete_remote()
+        if self.repository.promoted:
+            self.check_kept()
+        else:
+            self.delete_local()
+            self.delete_remote()
         self.close_issues(merged_as)
         if self.left:
             say("\nleft to do:")
@@ -866,6 +933,9 @@ def main(argv=None):
         command.add_argument("--base", metavar="BRANCH",
                              help="the branch it goes to, for a stacked pull "
                                   "request")
+        command.add_argument("--promote", action="store_true",
+                             help="it brings the branch that work lands on to "
+                                  "`promote-to`, and both stay")
         if name == "open":
             continue
         command.add_argument("--feedback", metavar="KEY",
@@ -878,6 +948,8 @@ def main(argv=None):
             command.add_argument("--head", required=True, metavar="COMMIT",
                                  help="the commit that ready printed")
     args = parser.parse_args(argv)
+    if args.promote and args.base:
+        parser.error("--promote takes its branches from the settings, so leave out --base")
     if args.command == "open" and not args.body_file.is_file():
         parser.error(f"{args.body_file} is not a file")
     # A git hook exports these, and they would redirect every git call.
@@ -885,7 +957,7 @@ def main(argv=None):
                  "GIT_COMMON_DIR", "GIT_PREFIX"):
         os.environ.pop(name, None)
     try:
-        repository = Repository(args.repo, args.base)
+        repository = Repository(args.repo, args.base, args.promote)
         return {"open": open_pull, "ready": ready,
                 "land": land}[args.command](repository, args)
     except ApiError as error:

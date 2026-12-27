@@ -108,7 +108,7 @@ just preflight       # test + guards-test + docs + lint + check + self-check + a
 just reference       # rewrite docs/usage.md and man/polymorph.1 from the argparse parser (just reference-check: fail if stale)
 just install-hooks   # point git at .githooks (pre-commit runs docs and lint; commit-msg fixes the Claude trailer and refuses faces); the SessionStart hook does this when it is unset
 just ci-wait [PR|BRANCH]   # wait for CI on the head commit: prints `sha7 status conclusion` and mergeStateStatus; exit 0 only if the PR head is the branch's tip on origin (or --expect-sha), success, and CLEAN (--timeout, default 900s)
-just ship-ready PR   # wait for CI, check that a PR can land on experimental (green, CLEAN, comments read), and print the ship-land command; changes nothing
+just ship-ready PR   # wait for CI, check that a PR can land on experimental (green, CLEAN, comments read), and print the ship-land command; changes nothing. `--promote` is for the PR from `experimental` to `main`
 just ship-land PR --head SHA   # after a yes: check again, merge pinned to that head, sync the base branch --ff-only, delete branch and worktree; closes the issues the PR body names with Closes/Fixes/Resolves #N
 python3 scripts/run_recipe.py [RECIPE ...]   # without just: lists or runs justfile recipes (same file, same order); `preflight` is what CI runs
 ```
@@ -141,7 +141,7 @@ exit status separately, or use `set -o pipefail`.
 | `discover.py` | log a live harness's payloads (redacted by default) and draft a mapping |
 | `src/polymorph/mappings/NAME.toml` | built-in per-harness mappings |
 | `src/polymorph/fixtures/NAME/*.json` | one payload/answer fixture per mapping per case |
-| `scripts/` | `ci_wait.py`: the `just ci-wait` recipe, which skill `promote-to-main` uses, tested with a fake `gh` and `git` on PATH (`tests/stubtools.py`); `gen_reference.py`: writes `docs/usage.md` and `man/polymorph.1` from the argparse parser (`just reference`); `self_check.py`: `just self-check`; `run_recipe.py`: runs justfile recipes where `just` is not installed (refuses syntax beyond the subset the justfile uses, so recipe logic lives here) |
+| `scripts/` | `ci_wait.py`: the `just ci-wait` recipe, which needs the `gh pr` commands that a cloud session refuses, tested with a fake `gh` and `git` on PATH (`tests/stubtools.py`); `gen_reference.py`: writes `docs/usage.md` and `man/polymorph.1` from the argparse parser (`just reference`); `self_check.py`: `just self-check`; `run_recipe.py`: runs justfile recipes where `just` is not installed (refuses syntax beyond the subset the justfile uses, so recipe logic lives here) |
 | `vendor/backchannel/` | the agent log (`just agent-log`, `just agent-log-check`), copied from the NireBryce/backchannel commit `flake.lock` pins by `scripts/vendor_backchannel.py` (`just vendor-backchannel`); `checks.backchannel-vendored` in `flake.nix` fails when the copy drifts; its README lists every file here that references the log; this repo's conventions for it are in `.agent-log.toml` |
 | `.agents/checks/` | helen writes these: `no_faces.py` (kaomoji and text faces in files, commit messages, PR bodies), `short_names.py` (one-letter names; its baseline, `scripts/short-names-baseline.json`, only shrinks), `check_trailers.py` (CI: the Claude trailer on a PR's commits). Their tests are in helen |
 | `tests/` | `test_*.py` unit tests, `fixture_repo/` a sample agent config, `docs.py` the doc checks, `hooks/test_guards.py` the hook fixtures (`just guards-test`; not under `just test`) |

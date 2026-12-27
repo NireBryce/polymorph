@@ -21,5 +21,5 @@ skill `promote-to-main` describes. The step numbers here are the skill's.
   has no changes.
 - GitHub acts on `Closes #N` only for a PR into `main`, so `ship-land` closes those issues.
   Report which ones it closed.
-- `ship-ready` refuses the PR from `experimental` to `main`, because its head is the branch
-  that work lands on. That PR uses `just ci-wait`.
+- The PR from `experimental` to `main` follows skill `promote-to-main`, and "Promoting one
+  branch to another" in the shared skill. Run `just ship-ready <n> --promote`.
