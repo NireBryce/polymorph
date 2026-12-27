@@ -69,7 +69,7 @@ A fix has to meet all three:
 
 A diff that outgrows its purpose is harder to review. A fix for one function
 that also reformats an unrelated module hides the real change. A small fix that
-the commit message names does not.
+the commit message names does not hide it.
 
 ## What to do
 
