@@ -33,3 +33,6 @@ were rejected. Without the reason, somebody proposes the same word again.
 
 Plain register: real words doing their ordinary job, no military or gaming
 flavour on a safety-path tool.
+
+_Version: 1_
+_Last modified: 2026-12-27_

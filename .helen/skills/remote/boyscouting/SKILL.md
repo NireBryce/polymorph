@@ -79,3 +79,6 @@ the commit message names does not hide it.
 3. Name it in your report ("also removed an unused import in the same file") and
    in a short clause in the commit body. Keep it out of the subject line.
 4. If it grows past a few lines, take it out and propose it separately.
+
+_Version: 1_
+_Last modified: 2026-12-27_

@@ -84,3 +84,6 @@ Distilled from launchpad's skill, which is the full list:
 - Security analysis stays private to the security issue.
 - Never run source content to inspect it: read it. Mappings stay data; hook
   scripts land under `.agents/hooks/` or nowhere.
+
+_Version: 1_
+_Last modified: 2026-12-27_

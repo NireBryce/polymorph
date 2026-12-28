@@ -88,3 +88,6 @@ holds this file.
 - `cmd | tail` exits 0 when `cmd` failed. Use `set -o pipefail`, or do not pipe.
 - Before you believe a zero or a count, show that the same query can give
   something else.
+
+_Version: 1_
+_Last modified: 2026-12-27_

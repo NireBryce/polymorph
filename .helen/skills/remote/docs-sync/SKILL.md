@@ -100,3 +100,6 @@ changed.
   search fewer files.
 - **A doc was wrong before your change.** Correct it if it is beside what you edit, and
   say so. Otherwise use skill `propose-issue`.
+
+_Version: 1_
+_Last modified: 2026-12-27_

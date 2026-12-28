@@ -1,11 +1,13 @@
 {
   "source": "helen",
-  "commit": "e41cf74af2e6c650b1911f0ace3d50542ca81e1bc74eb710845c0cb94088ddc9",
-  "updated": "2026-12-27",
+  "commit": "2eb47457c71b6b1e2df1b1c2796c70dbd1bee1dc1006b6d5b81c2c70e2e6510a",
+  "version": "0.1.0",
+  "updated": "2026-12-28",
   "config": {
     "names": [
       "no-faces",
       "short-names",
+      "skill-stamps",
       "step-refs",
       "trailers"
     ],
@@ -20,6 +22,7 @@
   "files": {
     ".agents/checks/no_faces.py": "a7811e4aa1a4ac86b720ef1bc957a636107a90d087a63213e94a0a47cf751e16",
     ".agents/checks/short_names.py": "2962695e3c75d004a37d0ee430694f13485056ceb90b06512b3c2dcf52a02da9",
+    ".agents/checks/skill_stamps.py": "d7962fa53d968b8c3ce02c82d84cc06164232f4f7fd5186163536e7bcdb76701",
     ".agents/checks/step_refs.py": "42d893747601780ed0f05fa4ea60ccf19c00847750ded8487bd5bd648375115c",
     ".agents/checks/check_trailers.py": "253650de4fe048d2d5364bccb16b5adde9688c5b8c89b796d623e9057c25f30d"
   }

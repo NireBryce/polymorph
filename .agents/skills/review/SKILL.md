@@ -72,3 +72,6 @@ through").
 
 "Unit tests pass", "ran the CLI", and "ran in a live harness" are different
 claims. Say which you saw.
+
+_Version: 1_
+_Last modified: 2026-12-27_

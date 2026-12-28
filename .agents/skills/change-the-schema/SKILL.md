@@ -45,3 +45,6 @@ Then `README.md` and `docs/cli.md` if a command or example changed, and the
   imported, or shell-expanded.
 - Run `polymorph manage validate` and `polymorph manage conformance` over every shipped
   mapping, then `just preflight`.
+
+_Version: 1_
+_Last modified: 2026-12-27_

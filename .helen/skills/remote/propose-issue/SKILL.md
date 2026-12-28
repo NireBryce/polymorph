@@ -150,3 +150,6 @@ agent cannot verify which one is running it.
 - **The script says there is no such label.** Run `gh api -X GET
   repos/<owner>/<name>/labels -f per_page=100 --jq '.[].name'` and use one of
   those, or none.
+
+_Version: 1_
+_Last modified: 2026-12-27_

@@ -21,6 +21,14 @@ docs:
     python3 tests/docs.py
     python3 .agents/checks/step_refs.py
 
+# Each skill of this repo ends with a version and a date; fails when one changed and its version did not
+stamps:
+    python3 .agents/checks/skill_stamps.py check --base origin/experimental
+
+# Set the version and the date of each skill of this repo that changed
+stamps-update:
+    python3 .agents/checks/skill_stamps.py update --base origin/experimental
+
 # Byte-compile, stdlib-only imports, no committed build output, no kaomoji or text faces, no new one-letter names
 lint:
     python3 -m compileall -q src tests scripts
@@ -75,7 +83,7 @@ helen-check:
     python3 .helen/helen.py check
 
 # Everything CI runs. Without just: python3 scripts/run_recipe.py preflight
-preflight: test guards-test docs lint check self-check agent-log-check helen-check
+preflight: test guards-test docs stamps lint check self-check agent-log-check helen-check
 
 # Point git at .githooks (pre-commit runs docs and lint; commit-msg fixes the Claude trailer and refuses faces)
 install-hooks:
