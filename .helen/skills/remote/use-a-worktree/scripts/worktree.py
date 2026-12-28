@@ -44,7 +44,7 @@ removable when it has no uncommitted changes and one of these holds:
     branch whose head commit is the branch's tip; or it is detached with
     none ahead;
   - fresh: it has no commits ahead and was never pushed.
-A branch with no commits ahead is also kept until it has been untouched for
+A worktree with no commits ahead is also kept until it has been untouched for
 --min-age minutes (default 60), because another session's new worktree looks
 the same as an abandoned one until its first commit. Files that git ignores
 do not count as changes, and go with the worktree, so prune names them.
@@ -319,17 +319,17 @@ def verdict(worktree, landed, min_age, protected):
         check=False).returncode == 0
     if ahead:
         why = "landed" if landed.check(ahead) else "NOT landed"
-    elif branch is None:
-        why = "landed"  # detached at or behind the base: nothing to lose
     else:
         # Nothing ahead: the age guard applies to every verdict that could
         # remove it, the PR record included.
         age = age_minutes(path)
         young = (f", but touched {age:.0f}m ago (< --min-age {min_age:g})"
                  if age < min_age else "")
-        tip = git("rev-parse", "HEAD", cwd=path)
-        merged = pr_merged(branch, tip)
-        if merged:
+        merged = branch is not None and pr_merged(
+            branch, git("rev-parse", "HEAD", cwd=path))
+        if branch is None:
+            why = "landed" + young  # detached at or behind the base
+        elif merged:
             why = "landed (PR merged)" + young
         elif not pushed:
             why = "fresh" + young

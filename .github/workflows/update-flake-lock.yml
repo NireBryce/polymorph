@@ -39,7 +39,11 @@ jobs:
           # A public repository answers every live token, so this does not show
           # that the token can write here.
           headers="$(curl -sS -D - -o /dev/null -H "Authorization: Bearer ${TOKEN}" \
-            -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${REPO}")"
+            -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${REPO}")" || {
+            echo "::error title=GitHub did not answer::So this run cannot tell whether FLAKE_LOCK_TOKEN works."
+            echo "state=unanswered" >> "${GITHUB_OUTPUT}"
+            exit 1
+          }
           status="$(printf '%s' "${headers}" | awk '/^HTTP/{code=$2} END{print code}')"
           if [[ "${status}" != "200" ]]; then
             echo "::error title=FLAKE_LOCK_TOKEN was refused::GitHub answered HTTP ${status}. It has expired or was revoked."
@@ -178,6 +182,7 @@ jobs:
             expiring) body="FLAKE_LOCK_TOKEN expires ${EXPIRY}. Replace the secret before then, or the updates stop." ;;
             missing)  body="The Actions secret FLAKE_LOCK_TOKEN does not exist, so no update can be opened. It is a fine-grained token for ${REPO} with Contents and Pull requests read and write." ;;
             refused)  body="FLAKE_LOCK_TOKEN has expired or was revoked. Replace the secret." ;;
+            unanswered) body="GitHub did not answer, so the run could not check FLAKE_LOCK_TOKEN. Start it again." ;;
             *)        body="The run failed after the check of the token. Read its log." ;;
           esac
           body="${body}

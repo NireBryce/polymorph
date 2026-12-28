@@ -1,7 +1,7 @@
 {
   "source": "helen",
-  "commit": "2eb47457c71b6b1e2df1b1c2796c70dbd1bee1dc1006b6d5b81c2c70e2e6510a",
-  "version": "0.1.0",
+  "commit": "663cea986b8b5d7de00abd65b3fc1a34e44c5e6c483efe7b148ca804a45ba87a",
+  "version": "0.1.2",
   "updated": "2026-12-28",
   "config": {
     "workflows": [
@@ -49,6 +49,6 @@
     ]
   },
   "files": {
-    ".github/workflows/update-flake-lock.yml": "d70042017fc15cfdfc27276ebc4972085f7baaba19b2362ee1a6e2905909f244"
+    ".github/workflows/update-flake-lock.yml": "ac3b7b7e5c23c63c9208066f4bd6d73573b36084f5cfed31ee940605395f67e7"
   }
 }
