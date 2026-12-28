@@ -6,8 +6,9 @@
 - **Steps 1 and 6:** run `just docs`, and `just preflight` at the end. Without `just`, run
   `python3 scripts/run_recipe.py <recipe>`. After a change to the lessons page, also run
   `factcheck lessons-index` and `factcheck lesson-refs`, as CI does.
-- **No check here finds a broken `#heading` link.** `just docs` looks only at whether the file
-  exists. Before you change a heading, run `git grep -n "#<anchor>"`.
+- **`just docs` does not find a broken `#heading` link.** It looks only at whether the file
+  exists. After you change a heading, run `factcheck anchors`, as CI does, or search with
+  `git grep -n "#<anchor>"`.
 - **After you trim a skill of this repo**, run `just stamps-update`. Do not trim the copies in
   `.helen/skills/remote/`: a shorter text goes to helen.
 
