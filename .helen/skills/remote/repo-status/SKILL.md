@@ -100,3 +100,6 @@ it asks helen for its newest commit only when `helen-days` have passed.
 - **An old date is not in the list.** The date has to follow its label on the same line, with
   only signs such as `**` and `:` between them. The label has to be in `dates`, with the same
   capital letters.
+
+_Version: 1_
+_Last modified: 2026-12-27_

@@ -26,4 +26,9 @@ Creating `.agents/skills/<name>/SKILL.md` or editing a skill's `description` or 
 - Body: `## Applies to`, then the procedure. Use real paths and commands
   from this repo; point to the file that owns a fact instead of restating
   it (skill `docs-sync`).
+- End with the version and the date, which `just stamps-update` writes. It adds
+  one to the version of each skill that you changed, once for each branch.
 - Add a row to `AGENTS.md`'s skill table, then run `just docs`.
+
+_Version: 1_
+_Last modified: 2026-12-28_

@@ -238,7 +238,7 @@ Run the checks before sending a change. Do not add dependencies.
 
 ```sh
 just test            # unit tests: PYTHONPATH=src python3 -m unittest discover -s tests
-just preflight       # what CI runs: test, guards-test, docs, lint, nix flake check, self-check
+just preflight       # what CI runs: test, guards-test, docs, stamps, lint, nix flake check, self-check
 just install-hooks   # optional: pre-commit runs docs and lint; commit-msg fixes the Claude trailer
 ```
 

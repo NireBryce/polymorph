@@ -188,3 +188,6 @@ differ:
   `method` in `[ship]`.
 - **It was merged on the web page.** `land` refuses, and the branch is still here.
   Check that its commits are in `<base>` before you delete it.
+
+_Version: 1_
+_Last modified: 2026-12-27_

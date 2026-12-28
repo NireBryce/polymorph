@@ -93,3 +93,6 @@ tried. Archive them with another PR only if the record is worth keeping
 (backchannel's [style
 guide](https://github.com/NireBryce/backchannel/blob/main/style-guide.md),
 "Dropped work").
+
+_Version: 1_
+_Last modified: 2026-12-27_

@@ -47,6 +47,13 @@ loadout manager (its role), onboarding run, gap report — is fixed in
   given with `--trust-dir`. Do not widen any of these.
 - **A mapping without `verified` stays without it** until its block
   semantics were seen in a live session (skill `new-mapping`).
+- **Every skill ends with its version and its date.** Run `just stamps-update`
+  before you commit a skill that you changed; `just stamps`, in `just
+  preflight`, fails without it. When this repo and another one have different
+  versions of a skill or a rule, compare the dates of the change in git first:
+  the change that somebody made last on purpose is right. When the dates do not
+  decide it, follow `NireBryce/factcheck`, then `NireBryce/nixos-configs`, and
+  helen last. Read both texts before you pass `--force` to `helen.py`.
 - **Standard library only.** No runtime or test dependency. The agent hooks
   in `.agents/hooks/` are this repo's own tooling, not the package: they are
   bash with jq, and Python, as in the repo they were ported from, and their
@@ -105,7 +112,8 @@ just scenarios       # replay .polymorph/basecamp/scenarios.toml's hook scenario
 just agent-log ARGS  # the agent log: add, read, archive, prune, flag, resolve (style guide: backchannel's `style-guide.md`); `just agent-log-check` re-runs its rules over the committed archive; `just vendor-backchannel` refreshes the copy after `nix flake update backchannel`
 just helen ARGS      # what helen writes here: `sync --all --update` fetches newer versions of all of it (network); `just helen-check` fails when a copy was edited
 just repo-status ARGS   # what is due here: newer files in helen, old dates, open pull requests; `--brief` prints one line, or nothing (network)
-just preflight       # test + guards-test + docs + lint + check + self-check + agent-log-check + helen-check: what CI runs
+just stamps          # each skill of this repo ends with a version and a date, and a changed one has a higher version; `just stamps-update` sets both
+just preflight       # test + guards-test + docs + stamps + lint + check + self-check + agent-log-check + helen-check: what CI runs
 just reference       # rewrite docs/usage.md and man/polymorph.1 from the argparse parser (just reference-check: fail if stale)
 just install-hooks   # point git at .githooks (pre-commit runs docs and lint; commit-msg fixes the Claude trailer and refuses faces); the SessionStart hook does this when it is unset
 just ci-wait [PR|BRANCH]   # wait for CI on the head commit: prints `sha7 status conclusion` and mergeStateStatus; exit 0 only if the PR head is the branch's tip on origin (or --expect-sha), success, and CLEAN (--timeout, default 900s)
@@ -144,7 +152,7 @@ exit status separately, or use `set -o pipefail`.
 | `src/polymorph/fixtures/NAME/*.json` | one payload/answer fixture per mapping per case |
 | `scripts/` | `ci_wait.py`: the `just ci-wait` recipe, which needs the `gh pr` commands that a cloud session refuses, tested with a fake `gh` and `git` on PATH (`tests/stubtools.py`); `gen_reference.py`: writes `docs/usage.md` and `man/polymorph.1` from the argparse parser (`just reference`); `self_check.py`: `just self-check`; `run_recipe.py`: runs justfile recipes where `just` is not installed (refuses syntax beyond the subset the justfile uses, so recipe logic lives here) |
 | `vendor/backchannel/` | the agent log (`just agent-log`, `just agent-log-check`), copied from the NireBryce/backchannel commit `flake.lock` pins by `scripts/vendor_backchannel.py` (`just vendor-backchannel`); `checks.backchannel-vendored` in `flake.nix` fails when the copy drifts; its README lists every file here that references the log; this repo's conventions for it are in `.agent-log.toml` |
-| `.agents/checks/` | helen writes these: `no_faces.py` (kaomoji and text faces in files, commit messages, PR bodies), `short_names.py` (one-letter names; its baseline, `scripts/short-names-baseline.json`, only shrinks), `step_refs.py` (a doc that names a step of a skill has to name one that exists; in `just docs`), `check_trailers.py` (CI: the Claude trailer on a PR's commits). Their tests are in helen |
+| `.agents/checks/` | helen writes these: `no_faces.py` (kaomoji and text faces in files, commit messages, PR bodies), `short_names.py` (one-letter names; its baseline, `scripts/short-names-baseline.json`, only shrinks), `skill_stamps.py` (the version and date of each skill; `just stamps`), `step_refs.py` (a doc that names a step of a skill has to name one that exists; in `just docs`), `check_trailers.py` (CI: the Claude trailer on a PR's commits). Their tests are in helen |
 | `tests/` | `test_*.py` unit tests, `fixture_repo/` a sample agent config, `docs.py` the doc checks, `hooks/test_guards.py` the hook fixtures (`just guards-test`; not under `just test`) |
 | `docs/` | `SPEC.md` (contract), `cli.md`, notes on observed harnesses |
 | `wiki/` | `agents-lessons-learned.md` (mistakes, one numbered line each, with its Home; cite one as `§3`), `patterns.md` (how the repo is developed with agents), `code-style.md`, `risk-and-impact.md` (the 1-10 scale every PR body and change-proposing issue ends with), `behavior-NAME.md` (what a harness reads and how its hooks behave, gathered before its modules are written), and `agent-log/BRANCH.log` (the committed archive of the agent log, written by `just agent-log archive`) |

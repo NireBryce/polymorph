@@ -91,3 +91,6 @@ this repository look for. Without an extension, use the list in step 2.
 - **The exit status is 4 because there is no hook for `Bash`.** The repository has no guard.
   Follow the rules in its `AGENTS.md`, and ask the user before a command that can destroy
   something.
+
+_Version: 1_
+_Last modified: 2026-12-27_

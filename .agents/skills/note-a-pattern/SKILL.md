@@ -35,3 +35,6 @@ enforced. The row points to the skill, check, or hook, and does not repeat its t
   proposing it for `wiki/patterns.md`.
 - Does not flag: you hit a tool bug and worked around it — that is a lesson
   (skill `record-a-lesson`), not a pattern.
+
+_Version: 1_
+_Last modified: 2026-12-27_

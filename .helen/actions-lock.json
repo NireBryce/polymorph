@@ -1,7 +1,8 @@
 {
   "source": "helen",
-  "commit": "e41cf74af2e6c650b1911f0ace3d50542ca81e1bc74eb710845c0cb94088ddc9",
-  "updated": "2026-12-27",
+  "commit": "2eb47457c71b6b1e2df1b1c2796c70dbd1bee1dc1006b6d5b81c2c70e2e6510a",
+  "version": "0.1.0",
+  "updated": "2026-12-28",
   "config": {
     "workflows": [
       "update-flake-lock"

@@ -149,3 +149,6 @@ of a page unless the user asks for it.
 - **The page has another form, and the user wants to change it.** helen's guide describes
   [how to change the form of a
   page](https://github.com/NireBryce/helen/blob/main/wiki/guides/keeping-a-lessons-page.md#change-the-form-of-a-page).
+
+_Version: 1_
+_Last modified: 2026-12-26_

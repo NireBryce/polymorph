@@ -83,3 +83,6 @@ other tools.
 
 Report what the harness does. Do not speculate about what could slip past a
 guard or how to get around one; that does not belong in a public issue.
+
+_Version: 1_
+_Last modified: 2026-12-27_

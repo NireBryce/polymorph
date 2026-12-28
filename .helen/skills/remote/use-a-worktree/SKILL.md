@@ -163,3 +163,6 @@ tool. This needs `.claude/` to be a real directory, not a symlink.
   running session. Leave it, and tell the user.
 - **Git's state does not match your last action.** Read `git reflog` before
   concluding something is broken; another session may have moved it.
+
+_Version: 1_
+_Last modified: 2026-12-27_

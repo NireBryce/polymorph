@@ -48,6 +48,10 @@ see. --from copies from a local helen checkout instead, uncommitted edits
 included; `check` fails on a copy of uncommitted edits, so that nobody commits
 one by mistake. sync refuses to overwrite a remote copy that was edited, unless --force.
 
+A shared skill ends with its version and its date, and VERSION below is that of helen as a
+whole. sync records VERSION in the lock file. It refuses to replace a skill, or helen
+itself, with an older version, unless --force, and prints each version that changed.
+
 With --all, `sync` also runs `actions sync`, `templates sync` and so on, for each of
 those tables that config.toml has, with the same --update and --force. It passes --from on
 only to a table whose `source` is "helen". It uses the copy of this file that it has just
@@ -57,6 +61,8 @@ does not stop the others: sync names it at the end, and the exit status is 1.
 `add` puts one more skill in the `skills` list of config.toml, removes the
 repository's own skill of that name, and syncs. That skill is
 `.agents/skills/<name>`, or `skills/local/<name>` in the config folder. It
+refuses when that skill can be newer than helen's: when its date, or the day of the last
+commit that changed it, is not before the date of helen's skill. --force replaces it. It
 removes only what git can give back: it refuses when a file there is changed,
 untracked or ignored. When it refuses, it has changed nothing. Without --update
 it takes the skill from the commit in lock.json, so that no other skill
@@ -180,6 +186,11 @@ import tempfile
 import tomllib
 from pathlib import Path
 
+# The version of everything that helen shares, and its day. `scripts/stamp.py update`
+# changes both, and CI fails when a shared file changed and they did not.
+VERSION = "0.1.0"
+VERSION_DATE = "2026-12-27"
+
 CONFIG_DIRS = (".helen", ".agents/.helen")
 DEFAULT_SOURCE = "https://github.com/NireBryce/helen"
 SKILL_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
@@ -209,6 +220,41 @@ def frontmatter(skill_file):
         if colon:
             fields[key] = value.strip()
     return fields
+
+
+STAMP = re.compile(r"^_Version: (\d+)_\n_Last modified: (\d{4}-\d\d-\d\d)_\s*\Z", re.M)
+DAY = re.compile(r"^_Last modified: (\d{4}-\d\d-\d\d)_\s*\Z", re.M)
+
+
+def stamp_of(directory):
+    """(version, day) from the end of a SKILL.md. The version is 0 when it has none, and
+    the day is ""."""
+    skill_file = directory / "SKILL.md"
+    if not skill_file.is_file():
+        return 0, ""
+    text = skill_file.read_text(errors="replace")
+    stamp, day = STAMP.search(text), DAY.search(text)
+    return (int(stamp[1]) if stamp else 0), (day[1] if day else "")
+
+
+def last_day(directory):
+    """The day on which a skill changed last: the later one of the date in it and the day
+    of the last commit that changed its folder. "" when neither is there."""
+    committed = subprocess.run(
+        ["git", "log", "-1", "--date=format-local:%Y-%m-%d", "--format=%cd", "--",
+         directory.name], cwd=directory.parent, capture_output=True, text=True)
+    return max(stamp_of(directory)[1], committed.stdout.strip())
+
+
+def version_in(tool):
+    """The VERSION in a copy of this file, without running it. "" when it has none."""
+    found = tool.is_file() and re.search(r'^VERSION = "([\d.]+)"$', tool.read_text(), re.M)
+    return found[1] if found else ""
+
+
+def numbers(version):
+    """A version that can be compared: 0.10.0 comes after 0.9.0."""
+    return [int(part) for part in version.split(".") if part]
 
 
 def shared_skills(checkout):
@@ -511,6 +557,43 @@ def wanted_skills(target, checkout, locked_commit):
     return {name: available[name] for name in target.skills}
 
 
+def older_than_here(target, sources, checkout):
+    """What sync would replace with an older version, one line each."""
+    here, there = version_in(target.folder / "helen.py"), \
+        version_in(checkout / "scripts" / "helen.py")
+    rows = older_helen(here, there)
+    for name, directory in sources.items():
+        (version, day), (other, _) = map(stamp_of, (target.remote / name, directory))
+        if other < version:
+            rows.append(f"{name}: version {version} ({day}) is here, and helen has "
+                        + (f"version {other}" if other else "no version"))
+    return rows
+
+
+def older_helen(here, there):
+    """The line for an older version of helen as a whole, in a list, or an empty list."""
+    if numbers(there) >= numbers(here):
+        return []
+    return [f"helen: version {here} is here, and the source has {there or 'no version'}"]
+
+
+def newer_own_skills(target, sources, replaced):
+    """The repository's own skills that `add` would remove and that are not older than
+    helen's, one line each."""
+    rows, top = [], Path(os.path.realpath(target.top))
+    for path in replaced:
+        # A link is removed, and what it leads to stays.
+        if path.is_symlink():
+            continue
+        source = sources[path.name]
+        day, shared = last_day(path), stamp_of(source)[1] or last_day(source)
+        # Two changes on one day can have either order.
+        if day and day >= shared:
+            rows.append(f"{path.relative_to(top)} is from {day}, and helen's "
+                        f"{path.name} is from {shared or 'an unknown day'}")
+    return rows
+
+
 def replace_copies(target, sources, checkout):
     """Write the skills and helen.py in place of the copies that are there."""
     if target.remote.exists():
@@ -552,12 +635,26 @@ def sync(target, args, replaced=(), prepare=lambda: None):
         at_locked_commit = not args.source_dir and not args.update \
             and target.lock.get("commit")
         sources = wanted_skills(target, checkout, commit if at_locked_commit else None)
+        newer = [] if args.force else [*older_than_here(target, sources, checkout),
+                                       *newer_own_skills(target, sources, replaced)]
+        if newer:
+            sys.exit("refusing to replace what can be newer:\n  " + "\n  ".join(newer)
+                     + "\nCompare the two, and put what helen lacks in helen or in an "
+                     "extension. Then use --force")
         prepare()
+        before = {name: stamp_of(target.remote / name)[0] for name in sources}
+        before["helen"] = version_in(target.folder / "helen.py")
         replace_copies(target, sources, checkout)
+    version = version_in(target.folder / "helen.py")
     target.lock_file.write_text(json.dumps(
-        {"commit": commit, **compared(target.lock, at_locked_commit),
+        {"commit": commit, **({"version": version} if version else {}),
+         **compared(target.lock, at_locked_commit),
          "files": target.written_files()}, indent=2) + "\n")
     write_links(target)
+    for name, old in before.items():
+        new = version if name == "helen" else stamp_of(target.remote / name)[0]
+        if old and new != old:
+            print(f"{name}: version {old} -> {new}")
     print(f"synced {len(target.skills)} skill(s) from "
           + (f"helen {commit[:12]}" if commit else "uncommitted edits"))
     if target.unseen():
@@ -842,7 +939,9 @@ class Setup:
     """What a source holds: the text of each file, where each one goes, and the
     versions of actions. `filled` is whether the files take settings. `bundles` has
     the files of each name, because a hook can have several. `runs` has when Claude
-    Code runs a file: [(event, tools or "", seconds or 0)]."""
+    Code runs a file: [(event, tools or "", seconds or 0)]. `version` is that of helen,
+    and "" for another source."""
+    version = ""
 
     def __init__(self, origin, pins, texts, places, filled, bundles=None, runs=None):
         self.origin, self.pins, self.texts = origin, pins, texts
@@ -907,9 +1006,11 @@ def helen_setup(kind, checkout):
     if "pins" in kind.defaults:
         pins = read_pins(read_toml(checkout / "actions/pins.toml", "pins.toml"),
                          "pins.toml")
-    return Setup("helen", pins, texts, {
+    setup = Setup("helen", pins, texts, {
         name: place_of(kind, name, text, "helen") for name, text in texts.items()},
         True, bundles)
+    setup.version = version_in(checkout / "scripts/helen.py")
+    return setup
 
 
 def repository_setup(kind, checkout, origin):
@@ -1789,6 +1890,7 @@ def write_lock(plan):
     managed = plan.managed
     managed.lock_file.write_text(json.dumps({
         "source": managed.source, "commit": plan.commit,
+        **({"version": plan.setup.version} if plan.setup.version else {}),
         **compared(managed.lock, plan.at_locked_commit), "config": managed.table,
         "pins": plan.setup.pins, **({"runs": plan.runs} if plan.runs else {}),
         "files": {plan.shown(name): digest(plan.path(name))
@@ -1805,6 +1907,12 @@ def cmd_write(args):
                  + f"\nPut the change in the source or in [{command}], then run "
                  f"{command} sync with --force")
     plan = Plan(managed, args)
+    if managed.source == "helen" and managed.lock.get("source") == "helen" \
+            and not args.force:
+        older = older_helen(managed.lock.get("version", ""), plan.setup.version)
+        if older:
+            sys.exit(f"refusing to replace what is newer:\n  {older[0]}\nTo go back to an "
+                     f"older version, run {command} sync with --force")
     check_allowed(plan, args.seen)
     # Nothing is refused from here on.
     remove_unlisted(plan)
@@ -1951,7 +2059,7 @@ def add_kind(commands, kind):
         command.add_argument("--from", dest="source_dir", metavar="DIR",
                              help="take them from this checkout of the source")
     made["sync"].add_argument("--force", action="store_true",
-                              help="overwrite edited files that sync wrote")
+                              help="overwrite edited files that sync wrote, and newer ones")
     made["sync"].add_argument("--seen", metavar="KEY",
                               help="the key that compare printed")
 
@@ -1965,10 +2073,12 @@ def main(argv=None):
     adding = commands.add_parser(
         "add", help="list one more skill, remove the old copy, and sync")
     adding.add_argument("skill", help="the name of one of helen's skills")
-    adding.set_defaults(run=cmd_add, force=False)
+    adding.add_argument("--force", action="store_true",
+                        help="replace a skill that is newer, and edited copies")
+    adding.set_defaults(run=cmd_add)
     syncing = commands.add_parser("sync", help="copy the configured skills in")
     syncing.add_argument("--force", action="store_true",
-                         help="overwrite edited copies")
+                         help="overwrite edited copies, and newer ones")
     syncing.add_argument("--all", action="store_true",
                          help="also sync the workflows, templates, hooks and so on")
     syncing.set_defaults(run=cmd_sync)
