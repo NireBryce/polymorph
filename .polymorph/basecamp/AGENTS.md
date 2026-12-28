@@ -172,6 +172,8 @@ exit status separately, or use `set -o pipefail`.
 | `change-the-schema` | changing the mapping schema or the canonical config |
 | `report-harness` | describing your own harness in an issue |
 | `docs-sync` | keeping docs true in the same change |
+| `fact-hygiene` | facts, dates, and cross-references that stay true |
+| `git-archaeology` | when and why something changed, also in a file that was renamed |
 | `record-a-lesson` | writing down what surprised you |
 | `propose-issue` | filing a bug found along the way |
 | `investigate-bug` | a reported bug, to a failing test |
@@ -187,7 +189,7 @@ exit status separately, or use `set -o pipefail`.
 | `repo-status` | saying what is due here; also when a line that starts with `repo-status:` appears |
 | `guards-without-hooks` | asking the git guard about a command, in a harness that does not run the hooks |
 
-`use-a-worktree`, `propose-issue`, `boyscouting`, `investigate-bug`, `handoff`, `plain-prose`, `docs-sync`, `guards-without-hooks`, `record-a-lesson`, `repo-status`, and `ship` are links to copies of
+`use-a-worktree`, `propose-issue`, `boyscouting`, `investigate-bug`, `handoff`, `plain-prose`, `docs-sync`, `fact-hygiene`, `git-archaeology`, `guards-without-hooks`, `record-a-lesson`, `repo-status`, and `ship` are links to copies of
 [helen](https://github.com/NireBryce/helen)'s skills in `.helen/skills/remote/`. Do not edit
 a copy: `just helen-check` fails on it. Put what is true only here in
 `.helen/skills/extensions/<name>.md`, which the skill's first step reads.

@@ -1,10 +1,14 @@
 {
   "commit": "2eb47457c71b6b1e2df1b1c2796c70dbd1bee1dc1006b6d5b81c2c70e2e6510a",
+  "version": "0.1.0",
   "updated": "2026-12-28",
   "files": {
     "helen.py": "4ba0d4ef50a426b4d50f7a9ad3c364bb5b46ded1631443bf16ad206413cd3173",
     "skills/remote/boyscouting/SKILL.md": "349261df735f22ae0fdce0939dfc2d4a689b287c2f1810c32d10aeb1a025742c",
     "skills/remote/docs-sync/SKILL.md": "b73029be0236aa987970770c6fce769554dbc92fbdd363c2da2907c9eba820e0",
+    "skills/remote/fact-hygiene/SKILL.md": "6f501ef2138202446cbe58ea73753765c6eb8e6f647550582fa12eb9c9a441b6",
+    "skills/remote/git-archaeology/SKILL.md": "5bf662ccf3f11447a1e249f251fba0a9ade94af68c7f78442104d0b0fd1029c6",
+    "skills/remote/git-archaeology/scripts/find_change.py": "477b7b08785d9da7815babe85fc621b83e84d9c5181ef7b89d99ab558864d45a",
     "skills/remote/guards-without-hooks/SKILL.md": "d4dafc44824a95c3087770c3342b441d8048629c3df032ea182c846b9d859d3c",
     "skills/remote/guards-without-hooks/scripts/guard_check.py": "33af441e14a393fd394206595e597e612a0a63996d59274f0aa1c51c0002f307",
     "skills/remote/handoff/SKILL.md": "a7414b68db96d86e9f35b86fe5f58b7317834b3e0d595a1cbf0c4408ac1863c2",
