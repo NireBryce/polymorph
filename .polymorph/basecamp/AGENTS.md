@@ -185,11 +185,12 @@ exit status separately, or use `set -o pipefail`.
 | `note-a-pattern` | proposing a development pattern for the wiki when you notice one |
 | `boyscouting` | small, local fixes in a file you are already changing, in the same commit |
 | `plain-prose` | text that is easy to read: before you commit what you wrote, or when asked to rewrite |
+| `trim-docs` | making a doc or a skill shorter without losing a fact |
 | `handoff` | ending a session with a PR whose body is the handoff note |
 | `repo-status` | saying what is due here; also when a line that starts with `repo-status:` appears |
 | `guards-without-hooks` | asking the git guard about a command, in a harness that does not run the hooks |
 
-`use-a-worktree`, `propose-issue`, `boyscouting`, `investigate-bug`, `handoff`, `plain-prose`, `docs-sync`, `fact-hygiene`, `git-archaeology`, `guards-without-hooks`, `record-a-lesson`, `repo-status`, and `ship` are links to copies of
+`use-a-worktree`, `propose-issue`, `boyscouting`, `investigate-bug`, `handoff`, `plain-prose`, `docs-sync`, `fact-hygiene`, `git-archaeology`, `guards-without-hooks`, `record-a-lesson`, `repo-status`, `ship`, and `trim-docs` are links to copies of
 [helen](https://github.com/NireBryce/helen)'s skills in `.helen/skills/remote/`. Do not edit
 a copy: `just helen-check` fails on it. Put what is true only here in
 `.helen/skills/extensions/<name>.md`, which the skill's first step reads.
