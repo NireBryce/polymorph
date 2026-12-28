@@ -35,7 +35,7 @@ loadout manager (its role), onboarding run, gap report — is fixed in
   names another project in their own message (skill `propose-issue`).
 - **Never run `polymorph capture`, or any real harness, without the user's explicit yes in
   the conversation.** It spends the user's money and auto-approves tool calls
-  ([Cost and responsibility](README.md#cost-and-responsibility)). Tests use stubs only.
+  ([Cost and responsibility](../../README.md#cost-and-responsibility)). Tests use stubs only.
 - **Mapping content is data, never code.** Never run, `eval`, `exec`,
   shell-expand, or import anything that came from a mapping, a discovery log,
   or a harness report, and never add a code path that does. Mapping fields
@@ -157,7 +157,7 @@ exit status separately, or use `set -o pipefail`.
 | `docs/` | `SPEC.md` (contract), `cli.md`, notes on observed harnesses |
 | `wiki/` | `agents-lessons-learned.md` (mistakes, one numbered line each, with its Home; cite one as `§3`), `patterns.md` (how the repo is developed with agents), `code-style.md`, `risk-and-impact.md` (the 1-10 scale every PR body and change-proposing issue ends with), `behavior-NAME.md` (what a harness reads and how its hooks behave, gathered before its modules are written), and `agent-log/BRANCH.log` (the committed archive of the agent log, written by `just agent-log archive`) |
 | `.helen/` | what is shared with other repos: `config.toml` lists the skills, and has a table each for `actions`, `templates`, `hooks`, and `checks`; `skills/extensions/` holds what is true only here |
-| `.github/` | CI (`check.yml` runs `just preflight`), the weekly `flake.lock` PR (`update-flake-lock.yml`, which also refreshes `vendor/backchannel/`, and merges once `preflight` passes; one that is open the next day failed it), PR and issue templates. helen writes the updater, the PR template, `bug_report.yml`, and `config.yml`; `harness-report.yml` is this repo's own |
+| `.github/` | CI (`check.yml` runs `just preflight`, and factcheck on the lessons page and on links to headings), the weekly `flake.lock` PR (`update-flake-lock.yml`, which also refreshes `vendor/backchannel/`, and merges once `preflight` passes; one that is open the next day failed it), PR and issue templates. helen writes the updater, the PR template, `bug_report.yml`, and `config.yml`; `harness-report.yml` is this repo's own |
 | `.agents/settings.json`, `.agents/hooks/` | this repo's own Claude Code settings (`.claude/settings.json` links to it): the trailer, `skillOverrides` turning off Claude Code's built-in `ship-local` so the repo's `ship` is listed, and two hooks: `session-start.sh` (branch, worktree, dirty count; sets `core.hooksPath`) and `git-guard-pretooluse.sh` (denies a destructive git command on a dirty tree, asks on force push, `branch -D`, `stash drop`, and the like). helen writes both, and `git_guard.py`, which the guard starts and which decides, with its helpers `heredoc_data.py` and `shell_vars.py`, so a fix goes to helen. `session-start-extra` is this repo's own: `session-start.sh` adds what it prints |
 | `.githooks/` | pre-commit (docs, lint, faces, one-letter names), commit-msg (Claude trailer, faces), and post-merge (one line after a `git pull` when something is due); `just install-hooks` or the SessionStart hook wires them |
 
@@ -185,11 +185,12 @@ exit status separately, or use `set -o pipefail`.
 | `note-a-pattern` | proposing a development pattern for the wiki when you notice one |
 | `boyscouting` | small, local fixes in a file you are already changing, in the same commit |
 | `plain-prose` | text that is easy to read: before you commit what you wrote, or when asked to rewrite |
+| `trim-docs` | making a doc or a skill shorter without losing a fact |
 | `handoff` | ending a session with a PR whose body is the handoff note |
 | `repo-status` | saying what is due here; also when a line that starts with `repo-status:` appears |
 | `guards-without-hooks` | asking the git guard about a command, in a harness that does not run the hooks |
 
-`use-a-worktree`, `propose-issue`, `boyscouting`, `investigate-bug`, `handoff`, `plain-prose`, `docs-sync`, `fact-hygiene`, `git-archaeology`, `guards-without-hooks`, `record-a-lesson`, `repo-status`, and `ship` are links to copies of
+`use-a-worktree`, `propose-issue`, `boyscouting`, `investigate-bug`, `handoff`, `plain-prose`, `docs-sync`, `fact-hygiene`, `git-archaeology`, `guards-without-hooks`, `record-a-lesson`, `repo-status`, `ship`, and `trim-docs` are links to copies of
 [helen](https://github.com/NireBryce/helen)'s skills in `.helen/skills/remote/`. Do not edit
 a copy: `just helen-check` fails on it. Put what is true only here in
 `.helen/skills/extensions/<name>.md`, which the skill's first step reads.

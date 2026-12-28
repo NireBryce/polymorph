@@ -26,6 +26,7 @@
     "skills/remote/repo-status/scripts/repo_status.py": "c65a808246ea6e431ca7454ebf0308ae73c4f6397558503252a8b51c8c42581b",
     "skills/remote/ship/SKILL.md": "3f60611fe4a70bd74bb85cbfa5c721267e6a937f6d14b0fc6bbbea33b1440405",
     "skills/remote/ship/scripts/ship.py": "70a368f993ba8a9f996d74423ad621adba94b71be38ccc39643de1ac1ff39163",
+    "skills/remote/trim-docs/SKILL.md": "4f481912b57a530c6140bc680c233e5217a87baaf6c82c3271e10233062d7808",
     "skills/remote/use-a-worktree/SKILL.md": "7861d5f21104fae040a34a79c8ff28b55f3e240cc47a1c68e5f0879a4171e5bc",
     "skills/remote/use-a-worktree/scripts/worktree.py": "f10fff342581362012915d69a3d36073fafda1cce2b3c6dc0420e7e9ce71a99f"
   }

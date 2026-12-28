@@ -1,5 +1,6 @@
-# factcheck (https://github.com/NireBryce/factcheck) checks the lessons page and
-# the citations of its numbers. CI runs these two checks and no other one.
+# factcheck (https://github.com/NireBryce/factcheck) checks the lessons page,
+# the citations of its numbers, and the links to headings. CI runs `lessons-index`,
+# `lesson-refs`, and `anchors`, and no other check.
 [plugins]
 bundled = ["lessons-index", "lesson-refs"]
 

@@ -1,6 +1,6 @@
 # Plan: from transliteration to loadout management
 
-_Status: proposal, 2026-10-31. Baseline: the README's [scope baseline](../README.md#scope-baseline--2026-10-31) section, added in the same change as this plan. Nothing here is built yet; each phase lands behind its own tests._
+_Status: proposal, 2026-10-31. Baseline: the README's [scope baseline](https://github.com/NireBryce/polymorph/blob/daa6ad8/README.md#scope-baseline--2026-10-31) section, added in the same change as this plan and removed on 2026-11-07. Nothing here is built yet; each phase lands behind its own tests._
 
 ## The pivot in one paragraph
 
