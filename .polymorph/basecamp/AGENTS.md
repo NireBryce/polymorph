@@ -255,10 +255,13 @@ messages, and PR bodies.
 
 **Shape a Bash call to be read in a permission prompt**, which shows the
 command string verbatim and wrapped:
-- One step per line, not an `&&` chain (`set -e` first if a failure should
-  stop the rest).
-- `git -C <path>` and absolute paths, not a `cd <path> &&` prefix: git-guard
-  follows a literal `cd <dir>` but asks on `cd "$VAR"`.
+- One step per line, not an `&&` chain. End a step with `|| exit 1` if a
+  failure should stop the rest: `set -e` has no effect in Claude Code's Bash
+  tool (on 2026-12-28 the line after `set -e` and `false` still ran).
+- `git -C <path>` with the path in full, not a `cd <path> &&` prefix. git-guard
+  asks when it cannot tell which repo a command acts on. It follows a
+  variable only when its name is lowercase, the command sets it to a plain
+  path at its start, and there is no heredoc in the command.
 - Unrelated steps as separate calls.
 - A recurring multi-step command is a script candidate (hard rule above).
 
