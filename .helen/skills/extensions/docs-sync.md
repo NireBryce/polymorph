@@ -9,7 +9,8 @@
 - Step 4: do not copy counts, versions, or `verified` dates into prose. Name the file or the
   command.
 - Step 6: run `just docs`. It checks links, that skills are listed, that every CLI
-  subcommand is documented, and the banner.
+  subcommand is documented, and the banner. It does not check links to headings, which CI
+  does with `factcheck anchors`.
 - Step 7: say what you checked, and what you could not, such as what only a live harness can
   show.
 

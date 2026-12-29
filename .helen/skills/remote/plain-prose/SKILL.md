@@ -170,3 +170,6 @@ yourself and compare the meaning, because an agent does not always report where 
 - **A test fails because a doc quotes different output.** You changed a command or its output. Restore it.
 - **`comments.py` exits with 1.** It names the files that it could not read. Read the comments in those
   files yourself.
+
+_Version: 1_
+_Last modified: 2026-12-27_

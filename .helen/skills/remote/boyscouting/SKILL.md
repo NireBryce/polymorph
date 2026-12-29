@@ -69,7 +69,7 @@ A fix has to meet all three:
 
 A diff that outgrows its purpose is harder to review. A fix for one function
 that also reformats an unrelated module hides the real change. A small fix that
-the commit message names does not.
+the commit message names does not hide it.
 
 ## What to do
 
@@ -79,3 +79,6 @@ the commit message names does not.
 3. Name it in your report ("also removed an unused import in the same file") and
    in a short clause in the commit body. Keep it out of the subject line.
 4. If it grows past a few lines, take it out and propose it separately.
+
+_Version: 1_
+_Last modified: 2026-12-27_

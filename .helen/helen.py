@@ -48,6 +48,10 @@ see. --from copies from a local helen checkout instead, uncommitted edits
 included; `check` fails on a copy of uncommitted edits, so that nobody commits
 one by mistake. sync refuses to overwrite a remote copy that was edited, unless --force.
 
+A shared skill ends with its version and its date, and VERSION below is that of helen as a
+whole. sync records VERSION in the lock file. It refuses to replace a skill, or helen
+itself, with an older version, unless --force, and prints each version that changed.
+
 With --all, `sync` also runs `actions sync`, `templates sync` and so on, for each of
 those tables that config.toml has, with the same --update and --force. It passes --from on
 only to a table whose `source` is "helen". It uses the copy of this file that it has just
@@ -57,6 +61,8 @@ does not stop the others: sync names it at the end, and the exit status is 1.
 `add` puts one more skill in the `skills` list of config.toml, removes the
 repository's own skill of that name, and syncs. That skill is
 `.agents/skills/<name>`, or `skills/local/<name>` in the config folder. It
+refuses when that skill can be newer than helen's: when its date, or the day of the last
+commit that changed it, is not before the date of helen's skill. --force replaces it. It
 removes only what git can give back: it refuses when a file there is changed,
 untracked or ignored. When it refuses, it has changed nothing. Without --update
 it takes the skill from the commit in lock.json, so that no other skill
@@ -104,7 +110,8 @@ jobs, the inputs of each action, messages, and commands. It names the places in
 the repository that describe the old one, and each action whose version would
 change. It reads the text of a workflow and does not run it, so read the old one
 too. Then it prints a key. sync changes a file that it did not write only with
-that key, --seen KEY, and only when git holds the workflow that it replaces.
+that key, --seen KEY, and only when git holds the workflow that it replaces. For a
+file that sync wrote before, compare prints the whole change, and no key is needed.
 
 `templates` works in the same way, with these differences:
 
@@ -132,9 +139,10 @@ The forms that are not listed stay as they are.
 A script says when it runs with a line `#: on: <event> [<tools>] [<seconds>]`. sync adds
 an entry only where none runs the script yet, and changes nothing else in the
 settings. It takes the entry out again with the script. `check` fails when a hook does
-not run any more, because a guard that is off looks the same as one that has nothing to
-say. From another repository, a name is that of the file, and the entries are those
-of its settings.
+not run any more, or when these settings turn all hooks off, because a guard that is off
+looks the same as one that has nothing to say. It does not read a person's own settings.
+From another repository, a name is that of the file, and the entries are those of its
+settings.
 
 `rules` writes files with `paths:` into `.claude/rules/helen/`, beside the rules of the
 repository and never over them:
@@ -163,12 +171,14 @@ Exit status: 0; 1 on a refusal or a failed check; 2 on usage.
 Python 3.11+, standard library only.
 """
 import argparse
+import datetime
 import difflib
 import hashlib
 import importlib.util
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -176,10 +186,17 @@ import tempfile
 import tomllib
 from pathlib import Path
 
+# The version of everything that helen shares, and its day. `scripts/stamp.py update`
+# changes both, and CI fails when a shared file changed and they did not.
+VERSION = "0.2.1"
+VERSION_DATE = "2026-12-28"
+
 CONFIG_DIRS = (".helen", ".agents/.helen")
 DEFAULT_SOURCE = "https://github.com/NireBryce/helen"
 SKILL_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 CACHE = "__pycache__"
+# Set for each table by `sync --all`, which has printed the note about the commit already.
+NOTED = "HELEN_NOTED"
 
 
 def git(*args, cwd=None):
@@ -203,6 +220,41 @@ def frontmatter(skill_file):
         if colon:
             fields[key] = value.strip()
     return fields
+
+
+STAMP = re.compile(r"^_Version: (\d+)_\n_Last modified: (\d{4}-\d\d-\d\d)_\s*\Z", re.M)
+DAY = re.compile(r"^_Last modified: (\d{4}-\d\d-\d\d)_\s*\Z", re.M)
+
+
+def stamp_of(directory):
+    """(version, day) from the end of a SKILL.md. The version is 0 when it has none, and
+    the day is ""."""
+    skill_file = directory / "SKILL.md"
+    if not skill_file.is_file():
+        return 0, ""
+    text = skill_file.read_text(errors="replace")
+    stamp, day = STAMP.search(text), DAY.search(text)
+    return (int(stamp[1]) if stamp else 0), (day[1] if day else "")
+
+
+def last_day(directory):
+    """The day on which a skill changed last: the later one of the date in it and the day
+    of the last commit that changed its folder. "" when neither is there."""
+    committed = subprocess.run(
+        ["git", "log", "-1", "--date=format-local:%Y-%m-%d", "--format=%cd", "--",
+         directory.name], cwd=directory.parent, capture_output=True, text=True)
+    return max(stamp_of(directory)[1], committed.stdout.strip())
+
+
+def version_in(tool):
+    """The VERSION in a copy of this file, without running it. "" when it has none."""
+    found = tool.is_file() and re.search(r'^VERSION = "([\d.]+)"$', tool.read_text(), re.M)
+    return found[1] if found else ""
+
+
+def numbers(version):
+    """A version that can be compared: 0.10.0 comes after 0.9.0."""
+    return [int(part) for part in version.split(".") if part]
 
 
 def shared_skills(checkout):
@@ -253,12 +305,7 @@ class Target:
         self.local = self.folder / "skills" / "local"
         self.lock_file = self.folder / "lock.json"
         self.read_config()
-        self.lock = {}
-        if self.lock_file.is_file():
-            try:
-                self.lock = json.loads(self.lock_file.read_text())
-            except ValueError as error:
-                sys.exit(f"cannot read {self.lock_file}: {error}")
+        self.lock = read_lock(self.lock_file)
 
     def read_config(self):
         path = self.folder / "config.toml"
@@ -335,6 +382,20 @@ class Target:
         return sorted(set(self.skills) & set(self.local_skills()))
 
 
+def read_lock(path):
+    """What sync recorded in a lock file, or {} when there is none."""
+    if not path.is_file():
+        return {}
+    try:
+        lock = json.loads(path.read_text())
+    except ValueError as error:
+        sys.exit(f"cannot read {path}: {error}")
+    if not isinstance(lock, dict) or not all(
+            isinstance(lock.get(key, {}), dict) for key in ("files", "pins", "runs")):
+        sys.exit(f"cannot read {path}: it is not a lock file. Restore it with git")
+    return lock
+
+
 def digest(path):
     if path.is_symlink():
         return "symlink:" + os.readlink(path)
@@ -376,8 +437,14 @@ def clone(source, wanted, commit, scratch):
 def local_source(path):
     """A local helen checkout -> (path, commit, or None when it is dirty)."""
     checkout = Path(git("rev-parse", "--show-toplevel", cwd=path))
-    dirty = git("status", "--porcelain", cwd=checkout)
-    return checkout, None if dirty else git("rev-parse", "HEAD", cwd=checkout)
+    if git("status", "--porcelain", cwd=checkout):
+        return checkout, None
+    commit = git("rev-parse", "HEAD", cwd=checkout)
+    if NOTED not in os.environ and git("remote", cwd=checkout) and not git(
+            "for-each-ref", "--contains", commit, "refs/remotes", cwd=checkout):
+        print(f"note: {commit[:12]} is in no remote branch that {checkout} knows. Push it "
+              "before you commit the copies, or the next sync fails for everybody else")
+    return checkout, commit
 
 
 def check_links_free(target, replaced):
@@ -453,7 +520,8 @@ def sync_kinds(target, args):
         if args.source_dir and isinstance(tables[name], dict) \
                 and tables[name].get("source", "helen") == "helen":
             command += ["--from", args.source_dir]
-        done = subprocess.run(command, stderr=subprocess.STDOUT)
+        done = subprocess.run(command, stderr=subprocess.STDOUT,
+                              env={**os.environ, NOTED: "1"})
         if done.returncode:
             refused.append(name)
     if refused:
@@ -489,6 +557,43 @@ def wanted_skills(target, checkout, locked_commit):
     return {name: available[name] for name in target.skills}
 
 
+def older_than_here(target, sources, checkout):
+    """What sync would replace with an older version, one line each."""
+    here, there = version_in(target.folder / "helen.py"), \
+        version_in(checkout / "scripts" / "helen.py")
+    rows = older_helen(here, there)
+    for name, directory in sources.items():
+        (version, day), (other, _) = map(stamp_of, (target.remote / name, directory))
+        if other < version:
+            rows.append(f"{name}: version {version} ({day}) is here, and helen has "
+                        + (f"version {other}" if other else "no version"))
+    return rows
+
+
+def older_helen(here, there):
+    """The line for an older version of helen as a whole, in a list, or an empty list."""
+    if numbers(there) >= numbers(here):
+        return []
+    return [f"helen: version {here} is here, and the source has {there or 'no version'}"]
+
+
+def newer_own_skills(target, sources, replaced):
+    """The repository's own skills that `add` would remove and that are not older than
+    helen's, one line each."""
+    rows, top = [], Path(os.path.realpath(target.top))
+    for path in replaced:
+        # A link is removed, and what it leads to stays.
+        if path.is_symlink():
+            continue
+        source = sources[path.name]
+        day, shared = last_day(path), stamp_of(source)[1] or last_day(source)
+        # Two changes on one day can have either order.
+        if day and day >= shared:
+            rows.append(f"{path.relative_to(top)} is from {day}, and helen's "
+                        f"{path.name} is from {shared or 'an unknown day'}")
+    return rows
+
+
 def replace_copies(target, sources, checkout):
     """Write the skills and helen.py in place of the copies that are there."""
     if target.remote.exists():
@@ -497,6 +602,15 @@ def replace_copies(target, sources, checkout):
         shutil.copytree(directory, target.remote / name,
                         ignore=shutil.ignore_patterns(CACHE))
     shutil.copyfile(checkout / "scripts" / "helen.py", target.folder / "helen.py")
+
+
+def compared(lock, at_locked_commit):
+    """`updated` for a lock file: the day on which its files were last compared with the
+    newest version. A sync at the commit of the lock file does not look for a newer one,
+    so it keeps the day. The skill `repo-status` reads it."""
+    if not at_locked_commit:
+        return {"updated": datetime.datetime.now(datetime.timezone.utc).date().isoformat()}
+    return {"updated": lock["updated"]} if "updated" in lock else {}
 
 
 def sync(target, args, replaced=(), prepare=lambda: None):
@@ -521,11 +635,26 @@ def sync(target, args, replaced=(), prepare=lambda: None):
         at_locked_commit = not args.source_dir and not args.update \
             and target.lock.get("commit")
         sources = wanted_skills(target, checkout, commit if at_locked_commit else None)
+        newer = [] if args.force else [*older_than_here(target, sources, checkout),
+                                       *newer_own_skills(target, sources, replaced)]
+        if newer:
+            sys.exit("refusing to replace what can be newer:\n  " + "\n  ".join(newer)
+                     + "\nCompare the two, and put what helen lacks in helen or in an "
+                     "extension. Then use --force")
         prepare()
+        before = {name: stamp_of(target.remote / name)[0] for name in sources}
+        before["helen"] = version_in(target.folder / "helen.py")
         replace_copies(target, sources, checkout)
+    version = version_in(target.folder / "helen.py")
     target.lock_file.write_text(json.dumps(
-        {"commit": commit, "files": target.written_files()}, indent=2) + "\n")
+        {"commit": commit, **({"version": version} if version else {}),
+         **compared(target.lock, at_locked_commit),
+         "files": target.written_files()}, indent=2) + "\n")
     write_links(target)
+    for name, old in before.items():
+        new = version if name == "helen" else stamp_of(target.remote / name)[0]
+        if old and new != old:
+            print(f"{name}: version {old} -> {new}")
     print(f"synced {len(target.skills)} skill(s) from "
           + (f"helen {commit[:12]}" if commit else "uncommitted edits"))
     if target.unseen():
@@ -657,12 +786,12 @@ def cmd_add(args):
 
 # ---- check -------------------------------------------------------------
 
-def cmd_check(args):
-    target = Target(args.repo)
-    problems = target.edited()
+def copy_problems(target):
+    """What is wrong with the copies of the skills and with their extensions."""
     if not target.lock:
-        problems = ["no lock.json; run sync"]
-    elif not target.lock.get("commit"):
+        return ["no lock.json; run sync"]
+    problems = target.edited()
+    if not target.lock.get("commit"):
         problems.append("synced from uncommitted edits; land them in helen "
                         "and run sync --update")
     for name in target.name_clashes():
@@ -676,11 +805,19 @@ def cmd_check(args):
     for path in (target.folder / "skills" / "extensions").glob("*"):
         if path.suffix != ".md" or path.stem not in target.skills:
             problems.append(f"extension of no listed skill: {path.name}")
-    for link, skill in target.links().items():
-        if not points_at(link, skill):
-            problems.append(f"not linked: {link.relative_to(target.top)}")
-    if target.unseen():
-        problems.append(target.unseen())
+    return problems
+
+
+def link_problems(target):
+    """The skills that an agent cannot reach."""
+    problems = [f"not linked: {link.relative_to(target.top)}"
+                for link, skill in target.links().items() if not points_at(link, skill)]
+    return problems + ([target.unseen()] if target.unseen() else [])
+
+
+def kind_problems(target):
+    """What is wrong with the other files, for each kind."""
+    problems = []
     for kind in KINDS.values():
         managed = Managed(target, kind)
         if managed.table is not None:
@@ -690,6 +827,12 @@ def cmd_check(args):
                 f"[{kind.name}] is gone from config.toml, and what it wrote is still "
                 f"here: put it back with `{kind.listing} = []` and run {kind.name} "
                 "sync, which removes it")
+    return problems
+
+
+def cmd_check(args):
+    target = Target(args.repo)
+    problems = copy_problems(target) + link_problems(target) + kind_problems(target)
     for problem in problems:
         print(problem)
     if not problems:
@@ -774,6 +917,9 @@ SETTINGS = ".claude/settings.json"
 RULE_FOLDERS = (".agents/rules", ".claude/rules")
 REPOSITORY = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")
 COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+# A file below a folder such as `.agents` in a command, from that folder on. The path can
+# be relative, and can have such a folder more than once.
+NAMED_FILE = re.compile(r"(?<![\w.-])(?=(\.[\w-]+/[\w./-]+))")
 RUNS = re.compile(r"^#: on: (\w+)(?: ([A-Za-z_][\w|.*]*))?(?: (\d+))?$", re.M)
 # `uses:` with an action on GitHub. One that starts with `./` or `docker://` is
 # not one, and neither is a line that is a comment.
@@ -793,7 +939,9 @@ class Setup:
     """What a source holds: the text of each file, where each one goes, and the
     versions of actions. `filled` is whether the files take settings. `bundles` has
     the files of each name, because a hook can have several. `runs` has when Claude
-    Code runs a file: [(event, tools or "", seconds or 0)]."""
+    Code runs a file: [(event, tools or "", seconds or 0)]. `version` is that of helen,
+    and "" for another source."""
+    version = ""
 
     def __init__(self, origin, pins, texts, places, filled, bundles=None, runs=None):
         self.origin, self.pins, self.texts = origin, pins, texts
@@ -858,9 +1006,11 @@ def helen_setup(kind, checkout):
     if "pins" in kind.defaults:
         pins = read_pins(read_toml(checkout / "actions/pins.toml", "pins.toml"),
                          "pins.toml")
-    return Setup("helen", pins, texts, {
+    setup = Setup("helen", pins, texts, {
         name: place_of(kind, name, text, "helen") for name, text in texts.items()},
         True, bundles)
+    setup.version = version_in(checkout / "scripts/helen.py")
+    return setup
 
 
 def repository_setup(kind, checkout, origin):
@@ -1208,9 +1358,17 @@ class ClaudeSettings:
             self.data = json.loads(self.text or "{}")
             for groups in self.data.get("hooks", {}).values():
                 for group in groups:
-                    group.get("hooks", [])[:]
+                    if not isinstance(group.get("matcher") or "", str):
+                        raise TypeError("a matcher is not text")
+                    for hook in group.get("hooks", []):
+                        hook.get("command")
         except (ValueError, AttributeError, TypeError) as error:
             sys.exit(f"cannot read {self.shown}: {error}")
+
+    def all_off(self):
+        """What to tell the user when no hook runs, or ""."""
+        return (f"{self.shown} turns every hook off, with `disableAllHooks`"
+                if self.data.get("disableAllHooks") is True else "")
 
     def commands(self, place):
         """[(event, group, hook)] of the hooks that run this file."""
@@ -1220,7 +1378,7 @@ class ClaudeSettings:
                 for group in groups for hook in group.get("hooks", [])
                 # The folder in the command can be a link to the one of the file.
                 if any(os.path.realpath(self.top / named) == file for named
-                       in re.findall(r"/(\.[\w-]+/[\w./-]+)", hook.get("command", "")))]
+                       in NAMED_FILE.findall(str(hook.get("command"))))]
 
     def runs_of(self, place):
         return [(event, group.get("matcher") or "", hook.get("timeout", 0))
@@ -1287,12 +1445,7 @@ class Managed:
         self.lock_file = target.folder / f"{kind.name}-lock.json"
         config = read_toml(target.folder / "config.toml", "config.toml")
         self.table = config.get(kind.name)
-        self.lock = {}
-        if self.lock_file.is_file():
-            try:
-                self.lock = json.loads(self.lock_file.read_text())
-            except ValueError as error:
-                sys.exit(f"cannot read {self.lock_file}: {error}")
+        self.lock = read_lock(self.lock_file)
 
     def read(self):
         table, kind, shown = self.table, self.kind, f"[{self.kind.name}]"
@@ -1359,6 +1512,7 @@ class Managed:
                 found += self.pin_problems(path)
         if self.lock.get("runs"):
             settings = ClaudeSettings(self.target.top)
+            found += filter(None, [settings.all_off()])
             for place, runs in self.lock["runs"].items():
                 found += [f"{Path(place).name} does not run on {when(event, tools)}, "
                           f"by {settings.shown}; {command}"
@@ -1420,11 +1574,20 @@ class Plan:
         self.places = {name: real_place(managed.target.top, place)
                        for name, place in self.setup.places.items()}
         at_locked_commit = managed.lock and not args.update and not args.source_dir
+        # Another source than the one of the lock file is read at its newest commit.
+        self.at_locked_commit = at_locked_commit \
+            and managed.lock.get("source") == managed.source
         self.texts, self.needs = self.wanted_files(at_locked_commit)
         owned = managed.lock.get("files", {})
         self.replaced = [
             name for name in self.texts if self.shown(name) not in owned
             and (self.path(name).exists() or self.path(name).is_symlink())]
+        # What sync wrote before, and would change or remove now.
+        self.rewritten = [
+            name for name, text in self.texts.items() if self.shown(name) in owned
+            and self.path(name).is_file()
+            and self.path(name).read_text(errors="replace") != text]
+        self.removed = sorted(set(owned) - set(map(self.shown, self.texts)))
         self.notes = {"actions": self.version_notes, "rules": self.rule_notes,
                       "templates": self.template_notes, "checks": self.check_notes}.get(
                           managed.kind.name, list)()
@@ -1455,6 +1618,8 @@ class Plan:
         self.runs = {self.shown(name): self.setup.runs[name] for name in self.texts}
         self.added = [(place, *run) for place, runs in self.runs.items()
                       for run in runs if not self.claude.has(place, *run[:2])]
+        if self.runs and self.claude.all_off():
+            self.notes = [*self.notes, self.claude.all_off()]
 
     def check_neighbors(self):
         """Refuse a script that uses one beside it which is not listed."""
@@ -1555,9 +1720,17 @@ class Plan:
         return []
 
 
+def show_change(old, new):
+    for line in difflib.unified_diff(old.splitlines(), new.splitlines(), "old", "new",
+                                     lineterm="", n=1):
+        print(f"    {line}")
+
+
 def show_comparison(plan, name):
     managed, shown = plan.managed, plan.shown(name)
-    texts = plan.path(name).read_text(errors="replace"), plan.texts[name]
+    # A link can lead to nothing.
+    texts = (plan.path(name).read_text(errors="replace")
+             if plan.path(name).exists() else ""), plan.texts[name]
     describe = {"actions": behaviors, "templates": outline}.get(managed.kind.name)
     old, new = map(describe, texts) if describe else ([], [])
     gone = [line for line in old if line not in new]
@@ -1571,9 +1744,7 @@ def show_comparison(plan, name):
             print(f"  + {line}")
     if describe is not behaviors:
         print("  the whole change:")
-        for line in difflib.unified_diff(*(text.splitlines() for text in texts),
-                                         "old", "new", lineterm="", n=1):
-            print(f"    {line}")
+        show_change(*texts)
         name_sections(managed.target, gone)
     name_places(managed.target, shown, gone)
 
@@ -1641,6 +1812,11 @@ def cmd_compare(args):
     for place, event, tools, _ in plan.added:
         print(f"{plan.claude.shown} would run {Path(place).name} on "
               + when(event, tools))
+    for name in plan.rewritten:
+        print(f"{plan.shown(name)}, which sync wrote, would change:")
+        show_change(plan.path(name).read_text(errors="replace"), plan.texts[name])
+    for shown in plan.removed:
+        print(f"{shown}, which sync wrote, would be removed")
     for note in plan.notes:
         print(note)
     if plan.key():
@@ -1649,6 +1825,9 @@ def cmd_compare(args):
               f"of it.\nA setting can keep what it has (`{command} list` has them). "
               f"To go on, run {command} sync\nwith the same options and --seen "
               + plan.key())
+    elif plan.rewritten or plan.removed:
+        print(f"\nTo go on, run {managed.kind.name} sync with the same options. It needs "
+              "no key,\nbecause it changes only what sync wrote")
     else:
         print("nothing that this repository has changes")
     return 0
@@ -1688,21 +1867,31 @@ def remove_unlisted(plan):
 
 def write_files(plan):
     for name, text in plan.texts.items():
-        path = plan.path(name)
+        path, link = plan.path(name), ""
         path.parent.mkdir(parents=True, exist_ok=True)
+        if path.is_symlink():
+            # Writing through it would change the file that it leads to, which can be
+            # outside the repository (§21).
+            link = os.readlink(path)
+            path.unlink()
         if not path.is_file() or path.read_text() != text:
             path.write_text(text)
             print(f"wrote {plan.shown(name)}")
         if text.startswith("#!"):
             path.chmod(path.stat().st_mode | 0o111)
-        if name in plan.replaced:
+        if link:
+            print(f"  it was a link to {link}, which is still there"
+                  if (path.parent / link).exists() else f"  it was a link to {link}")
+        elif name in plan.replaced:
             print(f"  to read the old one, run git show HEAD:{plan.shown(name)}")
 
 
 def write_lock(plan):
     managed = plan.managed
     managed.lock_file.write_text(json.dumps({
-        "source": managed.source, "commit": plan.commit, "config": managed.table,
+        "source": managed.source, "commit": plan.commit,
+        **({"version": plan.setup.version} if plan.setup.version else {}),
+        **compared(managed.lock, plan.at_locked_commit), "config": managed.table,
         "pins": plan.setup.pins, **({"runs": plan.runs} if plan.runs else {}),
         "files": {plan.shown(name): digest(plan.path(name))
                   for name in sorted(plan.texts)}}, indent=2) + "\n")
@@ -1718,6 +1907,12 @@ def cmd_write(args):
                  + f"\nPut the change in the source or in [{command}], then run "
                  f"{command} sync with --force")
     plan = Plan(managed, args)
+    if managed.source == "helen" and managed.lock.get("source") == "helen" \
+            and not args.force:
+        older = older_helen(managed.lock.get("version", ""), plan.setup.version)
+        if older:
+            sys.exit(f"refusing to replace what is newer:\n  {older[0]}\nTo go back to an "
+                     f"older version, run {command} sync with --force")
     check_allowed(plan, args.seen)
     # Nothing is refused from here on.
     remove_unlisted(plan)
@@ -1736,6 +1931,10 @@ def cmd_write(args):
     else:
         origin = "uncommitted edits"
     print(f"synced {len(managed.names)} {managed.kind.word}(s) from {origin}")
+    if plan.claude and plan.rewritten:
+        print("left to do: read what changed in the hooks, because Claude Code runs them "
+              "from now on: git diff -- "
+              + shlex.join(plan.shown(name) for name in plan.rewritten))
     for need in [*plan.needs, *plan.notes]:
         print(f"left to do: {need}")
     return 0
@@ -1860,7 +2059,7 @@ def add_kind(commands, kind):
         command.add_argument("--from", dest="source_dir", metavar="DIR",
                              help="take them from this checkout of the source")
     made["sync"].add_argument("--force", action="store_true",
-                              help="overwrite edited files that sync wrote")
+                              help="overwrite edited files that sync wrote, and newer ones")
     made["sync"].add_argument("--seen", metavar="KEY",
                               help="the key that compare printed")
 
@@ -1874,10 +2073,12 @@ def main(argv=None):
     adding = commands.add_parser(
         "add", help="list one more skill, remove the old copy, and sync")
     adding.add_argument("skill", help="the name of one of helen's skills")
-    adding.set_defaults(run=cmd_add, force=False)
+    adding.add_argument("--force", action="store_true",
+                        help="replace a skill that is newer, and edited copies")
+    adding.set_defaults(run=cmd_add)
     syncing = commands.add_parser("sync", help="copy the configured skills in")
     syncing.add_argument("--force", action="store_true",
-                         help="overwrite edited copies")
+                         help="overwrite edited copies, and newer ones")
     syncing.add_argument("--all", action="store_true",
                          help="also sync the workflows, templates, hooks and so on")
     syncing.set_defaults(run=cmd_sync)

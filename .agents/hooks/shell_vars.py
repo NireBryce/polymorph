@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 # Written by `helen.py hooks sync` from helen, by [hooks] in helen's
 # config.toml. Change it there: `helen.py check` fails on an edit here.
-"""Resolve the shell variables a command assigns at its start, for
-git-guard-pretooluse.sh.
+"""Resolve the shell variables a command assigns at its start, for git_guard.py.
 
 The git guard reads which repo a command acts on from the command string,
 and a path held in a variable (`t=/abs/path` then `git -C $t reset --hard`)
@@ -27,7 +26,7 @@ It resolves only what is certain from the text alone:
   accepts, an optional leading `~` or `~/`, and `$name` or `${name}` for a
   name the prefix already resolved. No quotes, globs, `$(...)` or spaces.
 - Nothing after the prefix can rebind a name it assigned: a later `name=`,
-  `for name`, `read`, `unset`, `export`, `local`, `declare`, `typeset` or
+  `name+=` or `name[0]=`, `for name`, `select name`, `read`, `unset`, `export`, `local`, `declare`, `typeset` or
   `readonly` naming it, or `${name` followed by an operator, leaves the
   whole command unresolved. So does `printf`, `mapfile`, `readarray`,
   `getopts`, `let`, `wait` or `coproc` naming it.
@@ -57,7 +56,7 @@ SET_LINE = re.compile(r"set(?:[ \t]+(?:[-+][a-zA-Z]*o[ \t]+[a-z]+|[-+][a-zA-Z]+)
 REFERENCE = re.compile(rf"\$(?:\{{(?P<braced>{NAME})\}}|(?P<bare>{NAME}))")
 UNSAFE_REST = re.compile(
     r"<<|`|\(\(|(?<![\w-])(?:eval|source)(?![\w-])|(?<![^\s;&|(){}])\.(?=[ \t])")
-REBINDING_WORDS = ("for", "read", "unset", "export", "local", "declare",
+REBINDING_WORDS = ("for", "select", "read", "unset", "export", "local", "declare",
                    "typeset", "readonly", "printf", "mapfile", "readarray",
                    "getopts", "let", "wait", "coproc")
 
@@ -113,7 +112,7 @@ def split_prefix(command):
 
 def rebound(name, rest):
     """True when `rest` may give `name` another value."""
-    if re.search(rf"(?<![\w$]){name}=", rest):
+    if re.search(rf"(?<![\w$]){name}(?:\[[^\]]*\])?\+?=", rest):
         return True
     if re.search(rf"\$\{{{name}[^}}]", rest):
         return True

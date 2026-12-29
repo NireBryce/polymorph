@@ -1,5 +1,5 @@
 # Lessons agents learned the hard way
-_Last modified: 2026-12-26_
+_Last modified: 2026-12-27_
 
 This page lists past mistakes from building this project, with the rule that prevents each
 one. The lessons are grouped by the moment at which they apply, so read the group for the
@@ -33,6 +33,7 @@ Each entry has these parts:
 - **§38** A fixed clock hides the real one — A test hook that fixes the clock needs one test on the real clock too; run the new command by hand once with no test flags before calling it done. Seen: Every test of a time-reading CLI passed a fixed `--now`, so a naive-versus-aware datetime crash in the default clock path shipped untested; a hand run of `read` found it. Home: backchannel's test `test_add_and_read_work_with_the_real_clock`, skill `review`. Enforced: backchannel's `tests/test_agent_log.py`.
 - **§39** Filter what is shown, not what is computed — Compute state from all the data and filter only what is shown; after each command that changes state, run the read that depends on it in a test. Seen: Open claims were computed after the display filter that hides archived entries, so archiving an `abandon` made its claim read as open again; no test archived and then read. Home: backchannel's test `test_an_archived_abandon_keeps_its_claims_closed`, skill `review`. Enforced: backchannel's `tests/test_agent_log.py`.
 - **§44** The nix sandbox has no `/usr/bin/env` — Give an executable stub `#!{sys.executable}` (or `#!/bin/sh`), as `tests/stubtools.py` and `tests/test_adapter.py` do. Seen: Stub hook scripts written by a test with `#!/usr/bin/env python3` ran under `just test` and failed with `No such file or directory` under `just check`: the nix build sandbox has no `/usr/bin/env`. Home: `just check` (in preflight), `tests/test_scenarios.py`. Enforced: `just check`.
+- **§45** A fixed delay guesses how fast the machine is — In a test that acts on another process, wait for a sign from that process, such as a file that it writes, with a limit on the wait. Try the test with a process that starts 2 seconds late. Seen: 2026-12-27, `test_keyboard_interrupt_cleans_up` interrupted a stub 0.6 seconds after the test began. It failed while two other test suites ran on the machine, because the stub had not started yet. Home: `tests/test_capture.py` (`interrupt_when_hanging`). Enforced: none
 
 ## Before you name a cause or say that something works
 

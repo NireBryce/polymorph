@@ -60,3 +60,6 @@ stale in the repo until someone regenerates them, and the hand-written prose aro
   `scripts/gen_reference.py` for the man page's prose sections).
 - Claim the man page renders: the check compares text against the parser; render it with
   `man -l man/polymorph.1` yourself if you want to see it.
+
+_Version: 1_
+_Last modified: 2026-12-27_

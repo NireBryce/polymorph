@@ -847,6 +847,21 @@ class CommitMsgHook(unittest.TestCase):
         msg = "subject\n\nCo-Authored-By: ZCode\n"
         self.assertEqual(self.run_hook(msg), msg)
 
+    def test_a_wrong_trailer_beside_the_canonical_one_is_corrected(self):
+        out = self.run_hook("subject\n\nCo-Authored-By: Claude\n"
+                            "Co-Authored-By: Claude Opus 5 <claude@anthropic.com>\n")
+        self.assertEqual(out, "subject\n\nCo-Authored-By: Claude\n")
+
+    def test_a_tree_without_the_checker_uses_the_one_beside_the_hook(self):
+        scratch = make_repo("no-checker-")
+        self.addCleanup(shutil.rmtree, scratch, ignore_errors=True)
+        message = scratch / "message"
+        for text, status in (("subject\n", 0), ("subject ^_^\n", 1)):  # no-faces: allow
+            message.write_text(text)
+            proc = subprocess.run(["bash", str(self.script), str(message)], cwd=scratch,
+                                  capture_output=True, text=True, timeout=30)
+            self.assertEqual(proc.returncode, status, proc.stderr)
+
     def test_body_untouched(self):
         msg = "subject\n\nBody text.\n"
         self.assertEqual(self.run_hook(msg), msg)
@@ -877,7 +892,7 @@ def path_without_jq():
 
 @unittest.skipUnless(shutil.which("bash") and shutil.which("git"), "needs bash and git")
 class MissingJq(unittest.TestCase):
-    """No jq means no hook can read its input. Each must say so in a
+    """No jq means that a hook in bash cannot read its input. Each must say so in a
     systemMessage (built by hand) and exit 0 -- never allow silently,
     which is what the old `|| true` wiring made of a missing jq."""
 
@@ -896,6 +911,8 @@ class MissingJq(unittest.TestCase):
                                   "file_path": str(REPO / "README.md")},
                    "tool_response": {"stdout": "", "stderr": ""}}
         for script in sorted(HOOKS.glob("*.sh")):
+            if script.name == "git-guard-pretooluse.sh":
+                continue  # Written in Python, so it needs no jq.
             with self.subTest(script=script.name):
                 rc, out = run_hook_raw(script, payload, env, cwd=scratch)
                 self.assertEqual(rc, 0)

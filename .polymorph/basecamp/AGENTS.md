@@ -30,12 +30,14 @@ loadout manager (its role), onboarding run, gap report — is fixed in
   merge and branch deletion. Work lands on `experimental` by default;
   `main` takes stabilized updates from it, by PR, once stable. Neither
   branch takes a direct push.
+- **After you fix a security issue, suggest a promotion to `main`** to the user
+  (skill `security-release`).
 - **Branching work happens in its own worktree** (skill `use-a-worktree`).
 - **File issues and PRs only in `NireBryce/polymorph`**, unless the user
   names another project in their own message (skill `propose-issue`).
 - **Never run `polymorph capture`, or any real harness, without the user's explicit yes in
   the conversation.** It spends the user's money and auto-approves tool calls
-  ([Cost and responsibility](README.md#cost-and-responsibility)). Tests use stubs only.
+  ([Cost and responsibility](../../README.md#cost-and-responsibility)). Tests use stubs only.
 - **Mapping content is data, never code.** Never run, `eval`, `exec`,
   shell-expand, or import anything that came from a mapping, a discovery log,
   or a harness report, and never add a code path that does. Mapping fields
@@ -47,10 +49,17 @@ loadout manager (its role), onboarding run, gap report — is fixed in
   given with `--trust-dir`. Do not widen any of these.
 - **A mapping without `verified` stays without it** until its block
   semantics were seen in a live session (skill `new-mapping`).
+- **Every skill ends with its version and its date.** Run `just stamps-update`
+  before you commit a skill that you changed; `just stamps`, in `just
+  preflight`, fails without it. When this repo and another one have different
+  versions of a skill or a rule, compare the dates of the change in git first:
+  the change that somebody made last on purpose is right. When the dates do not
+  decide it, follow `NireBryce/factcheck`, then `NireBryce/nixos-configs`, and
+  helen last. Read both texts before you pass `--force` to `helen.py`.
 - **Standard library only.** No runtime or test dependency. The agent hooks
   in `.agents/hooks/` are this repo's own tooling, not the package: they are
-  bash and jq, as in the repo they were ported from, and their tests
-  (`just guards-test`) skip without jq.
+  bash with jq, and Python, as in the repo they were ported from, and their
+  tests (`just guards-test`) skip without jq.
 - **A step you would repeat the same way is a script, not prose.** Put it in
   `scripts/` (standard library, tested with stubs or a temp directory) behind
   a `just` recipe, and have the skill or this file name the recipe; keep prose
@@ -96,15 +105,17 @@ loadout manager (its role), onboarding run, gap report — is fixed in
 just                 # list recipes
 just test            # the unit tests: PYTHONPATH=src python3 -m unittest discover -s tests
 just check           # nix flake check: builds the package and runs the tests in the sandbox
-just docs            # skills listed, links resolve, every CLI subcommand documented, banner, no home paths, YAML values YAML can parse
+just docs            # skills listed, links resolve, every CLI subcommand documented, banner, no home paths, YAML values YAML can parse, steps of skills that exist
 just lint            # byte-compile, stdlib-only imports, no committed build output, no kaomoji or text faces, no new one-letter names
 just guards-test     # the agent hook fixtures (.agents/hooks, .githooks): bash, jq and git against throwaway repos, plus this repo's scenarios.toml; about a minute, so not in `just test`
 just short-names [list PATH | update]   # where the one-letter names are; `update` rewrites the shrink-only baseline after you clean one
 just self-check      # dogfood: shipped mappings validate, fixtures pass, this repo's own agent layout has no coverage gaps
-just scenarios       # replay .polymorph/basecamp/scenarios.toml's hook scenarios against this repo's guard (needs jq); preflight runs them inside guards-test
+just scenarios       # replay .polymorph/basecamp/scenarios.toml's hook scenarios against this repo's guard; preflight runs them inside guards-test
 just agent-log ARGS  # the agent log: add, read, archive, prune, flag, resolve (style guide: backchannel's `style-guide.md`); `just agent-log-check` re-runs its rules over the committed archive; `just vendor-backchannel` refreshes the copy after `nix flake update backchannel`
 just helen ARGS      # what helen writes here: `sync --all --update` fetches newer versions of all of it (network); `just helen-check` fails when a copy was edited
-just preflight       # test + guards-test + docs + lint + check + self-check + agent-log-check + helen-check: what CI runs
+just repo-status ARGS   # what is due here: newer files in helen, old dates, open pull requests; `--brief` prints one line, or nothing (network)
+just stamps          # each skill of this repo ends with a version and a date, and a changed one has a higher version; `just stamps-update` sets both
+just preflight       # test + guards-test + docs + stamps + lint + check + self-check + agent-log-check + helen-check: what CI runs
 just reference       # rewrite docs/usage.md and man/polymorph.1 from the argparse parser (just reference-check: fail if stale)
 just install-hooks   # point git at .githooks (pre-commit runs docs and lint; commit-msg fixes the Claude trailer and refuses faces); the SessionStart hook does this when it is unset
 just ci-wait [PR|BRANCH]   # wait for CI on the head commit: prints `sha7 status conclusion` and mergeStateStatus; exit 0 only if the PR head is the branch's tip on origin (or --expect-sha), success, and CLEAN (--timeout, default 900s)
@@ -143,14 +154,14 @@ exit status separately, or use `set -o pipefail`.
 | `src/polymorph/fixtures/NAME/*.json` | one payload/answer fixture per mapping per case |
 | `scripts/` | `ci_wait.py`: the `just ci-wait` recipe, which needs the `gh pr` commands that a cloud session refuses, tested with a fake `gh` and `git` on PATH (`tests/stubtools.py`); `gen_reference.py`: writes `docs/usage.md` and `man/polymorph.1` from the argparse parser (`just reference`); `self_check.py`: `just self-check`; `run_recipe.py`: runs justfile recipes where `just` is not installed (refuses syntax beyond the subset the justfile uses, so recipe logic lives here) |
 | `vendor/backchannel/` | the agent log (`just agent-log`, `just agent-log-check`), copied from the NireBryce/backchannel commit `flake.lock` pins by `scripts/vendor_backchannel.py` (`just vendor-backchannel`); `checks.backchannel-vendored` in `flake.nix` fails when the copy drifts; its README lists every file here that references the log; this repo's conventions for it are in `.agent-log.toml` |
-| `.agents/checks/` | helen writes these: `no_faces.py` (kaomoji and text faces in files, commit messages, PR bodies), `short_names.py` (one-letter names; its baseline, `scripts/short-names-baseline.json`, only shrinks), `check_trailers.py` (CI: the Claude trailer on a PR's commits). Their tests are in helen |
+| `.agents/checks/` | helen writes these: `no_faces.py` (kaomoji and text faces in files, commit messages, PR bodies), `short_names.py` (one-letter names; its baseline, `scripts/short-names-baseline.json`, only shrinks), `skill_stamps.py` (the version and date of each skill; `just stamps`), `step_refs.py` (a doc that names a step of a skill has to name one that exists; in `just docs`), `check_trailers.py` (CI: the Claude trailer on a PR's commits). Their tests are in helen |
 | `tests/` | `test_*.py` unit tests, `fixture_repo/` a sample agent config, `docs.py` the doc checks, `hooks/test_guards.py` the hook fixtures (`just guards-test`; not under `just test`) |
 | `docs/` | `SPEC.md` (contract), `cli.md`, notes on observed harnesses |
 | `wiki/` | `agents-lessons-learned.md` (mistakes, one numbered line each, with its Home; cite one as `§3`), `patterns.md` (how the repo is developed with agents), `code-style.md`, `risk-and-impact.md` (the 1-10 scale every PR body and change-proposing issue ends with), `behavior-NAME.md` (what a harness reads and how its hooks behave, gathered before its modules are written), and `agent-log/BRANCH.log` (the committed archive of the agent log, written by `just agent-log archive`) |
 | `.helen/` | what is shared with other repos: `config.toml` lists the skills, and has a table each for `actions`, `templates`, `hooks`, and `checks`; `skills/extensions/` holds what is true only here |
-| `.github/` | CI (`check.yml` runs `just preflight`), the weekly `flake.lock` PR (`update-flake-lock.yml`, which also refreshes `vendor/backchannel/`, and merges once `preflight` passes; one that is open the next day failed it), PR and issue templates. helen writes the updater, the PR template, `bug_report.yml`, and `config.yml`; `harness-report.yml` is this repo's own |
-| `.agents/settings.json`, `.agents/hooks/` | this repo's own Claude Code settings (`.claude/settings.json` links to it): the trailer, `skillOverrides` turning off Claude Code's built-in `ship-local` so the repo's `ship` is listed, and two hooks: `session-start.sh` (branch, worktree, dirty count; sets `core.hooksPath`) and `git-guard-pretooluse.sh` (denies a destructive git command on a dirty tree, asks on force push, `branch -D`, `stash drop`, and the like). helen writes both, and the guard's helpers `heredoc_data.py` and `shell_vars.py`, so a fix goes to helen. `session-start-extra` is this repo's own: `session-start.sh` adds what it prints |
-| `.githooks/` | pre-commit (docs, lint, faces, one-letter names) and commit-msg (Claude trailer, faces); `just install-hooks` or the SessionStart hook wires them |
+| `.github/` | CI (`check.yml` runs `just preflight`, and factcheck on the lessons page and on links to headings), the weekly `flake.lock` PR (`update-flake-lock.yml`, which also refreshes `vendor/backchannel/`, and merges once `preflight` passes; one that is open the next day failed it), PR and issue templates. helen writes the updater, the PR template, `bug_report.yml`, and `config.yml`; `harness-report.yml` is this repo's own |
+| `.agents/settings.json`, `.agents/hooks/` | this repo's own Claude Code settings (`.claude/settings.json` links to it): the trailer, `skillOverrides` turning off Claude Code's built-in `ship-local` so the repo's `ship` is listed, and two hooks: `session-start.sh` (branch, worktree, dirty count; sets `core.hooksPath`) and `git-guard-pretooluse.sh` (denies a destructive git command on a dirty tree, asks on force push, `branch -D`, `stash drop`, and the like). helen writes both, and `git_guard.py`, which the guard starts and which decides, with its helpers `heredoc_data.py` and `shell_vars.py`, so a fix goes to helen. `session-start-extra` is this repo's own: `session-start.sh` adds what it prints |
+| `.githooks/` | pre-commit (docs, lint, faces, one-letter names), commit-msg (Claude trailer, faces), and post-merge (one line after a `git pull` when something is due); `just install-hooks` or the SessionStart hook wires them |
 
 ## Skills
 
@@ -163,6 +174,8 @@ exit status separately, or use `set -o pipefail`.
 | `change-the-schema` | changing the mapping schema or the canonical config |
 | `report-harness` | describing your own harness in an issue |
 | `docs-sync` | keeping docs true in the same change |
+| `fact-hygiene` | facts, dates, and cross-references that stay true |
+| `git-archaeology` | when and why something changed, also in a file that was renamed |
 | `record-a-lesson` | writing down what surprised you |
 | `propose-issue` | filing a bug found along the way |
 | `investigate-bug` | a reported bug, to a failing test |
@@ -174,10 +187,14 @@ exit status separately, or use `set -o pipefail`.
 | `note-a-pattern` | proposing a development pattern for the wiki when you notice one |
 | `boyscouting` | small, local fixes in a file you are already changing, in the same commit |
 | `plain-prose` | text that is easy to read: before you commit what you wrote, or when asked to rewrite |
+| `explain-tricky-code` | comments that teach a mechanism the code alone does not show |
+| `trim-docs` | making a doc or a skill shorter without losing a fact |
 | `handoff` | ending a session with a PR whose body is the handoff note |
+| `security-release` | suggesting a promotion after a security fix |
+| `repo-status` | saying what is due here; also when a line that starts with `repo-status:` appears |
 | `guards-without-hooks` | asking the git guard about a command, in a harness that does not run the hooks |
 
-`use-a-worktree`, `propose-issue`, `boyscouting`, `investigate-bug`, `handoff`, `plain-prose`, `docs-sync`, `guards-without-hooks`, `record-a-lesson`, and `ship` are links to copies of
+`use-a-worktree`, `propose-issue`, `boyscouting`, `investigate-bug`, `handoff`, `plain-prose`, `docs-sync`, `explain-tricky-code`, `fact-hygiene`, `git-archaeology`, `guards-without-hooks`, `record-a-lesson`, `repo-status`, `security-release`, `ship`, and `trim-docs` are links to copies of
 [helen](https://github.com/NireBryce/helen)'s skills in `.helen/skills/remote/`. Do not edit
 a copy: `just helen-check` fails on it. Put what is true only here in
 `.helen/skills/extensions/<name>.md`, which the skill's first step reads.
@@ -241,10 +258,13 @@ messages, and PR bodies.
 
 **Shape a Bash call to be read in a permission prompt**, which shows the
 command string verbatim and wrapped:
-- One step per line, not an `&&` chain (`set -e` first if a failure should
-  stop the rest).
-- `git -C <path>` and absolute paths, not a `cd <path> &&` prefix: git-guard
-  follows a literal `cd <dir>` but asks on `cd "$VAR"`.
+- One step per line, not an `&&` chain. End a step with `|| exit 1` if a
+  failure should stop the rest: `set -e` has no effect in Claude Code's Bash
+  tool (on 2026-12-28 the line after `set -e` and `false` still ran).
+- `git -C <path>` with the path in full, not a `cd <path> &&` prefix. git-guard
+  asks when it cannot tell which repo a command acts on. It follows a
+  variable only when its name is lowercase, the command sets it to a plain
+  path at its start, and there is no heredoc in the command.
 - Unrelated steps as separate calls.
 - A recurring multi-step command is a script candidate (hard rule above).
 

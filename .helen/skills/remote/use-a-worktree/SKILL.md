@@ -10,9 +10,9 @@ when_to_use: Before any task that will branch, commit, merge or check out, at th
 
 ## Applies to
 
-Use a worktree the first time in a session you are about to run a git command
-that changes what is checked out or where a branch points, such as `switch
--c`, `commit`, `merge` or `branch -d`. Read-only work does not need one.
+Use a worktree from the first git command in a session that changes what is
+checked out or where a branch points, such as `switch -c`, `commit`, `merge` or
+`branch -d`. Read-only work does not need one.
 
 Stay in the current checkout when:
 
@@ -23,10 +23,10 @@ Stay in the current checkout when:
 
 ## Why this exists
 
-Two sessions that share a checkout see each other's work mid-task: files
-change back, the current branch changes, and `git branch -d` fails because the
-other session has the branch checked out. A worktree has its own files and its
-own `HEAD`. It shares the repository's branches and objects.
+Two sessions that share a checkout disturb each other: files change back, the
+current branch changes, and `git branch -d` fails because the other session has
+the branch checked out. A worktree has its own files and its own `HEAD`. It
+shares the repository's branches and objects.
 
 ## Before you start
 
@@ -85,25 +85,41 @@ the session started in. Use its path as `<repo>` in every command below.
    with `name=` makes a different branch from its own base, so do not use it
    for work you will ship.
 
-5. **Clean up** once the branch has landed or been abandoned. If you entered
-   the worktree with `EnterWorktree`, call `ExitWorktree` with `action:
-   "keep"` first. Then list what can go, read the list, and remove it:
+5. **Clean up** once the branch has landed or been abandoned, and remove only the
+   worktree that you made. If you entered it with `EnterWorktree`, call `ExitWorktree`
+   with `action: "keep"` first. Then look at its line in this list, which changes
+   nothing:
 
    ```sh
    python3 <skill>/scripts/worktree.py --repo <repo> prune
-   python3 <skill>/scripts/worktree.py --repo <repo> prune --yes
    ```
 
-   Pass the same `--root` as in step 2. If you passed `<base>` there, add
-   `--base <base>`, or `prune` compares with another branch and calls landed
-   work `NOT landed`. `prune` keeps a worktree with uncommitted changes or
-   unlanded commits, and one touched in the last hour that has no commits. It
-   also keeps a branch whose several commits landed as one squashed commit,
-   because it compares commit by commit. Check that the work is in the base.
-   That branch, or an abandoned one with commits, is yours to remove by hand:
-   `git -C <repo> worktree remove <worktree>`, then `git -C <repo> branch -D
-   <branch>`. Git refuses to delete a branch while a worktree has it checked
-   out.
+   Remove it by its path, and then its branch, if that still exists:
+
+   ```sh
+   git -C <repo> worktree remove <worktree>
+   git -C <repo> branch -D <branch>
+   ```
+
+   - Do not remove another worktree in the list, also when its line says `remove`. A
+     session can still be using it. Tell the user about it. Run `prune --yes`, which
+     removes every worktree marked `remove`, only when the user asks for that after they
+     have seen the list.
+   - Pass the same `--root` as in step 2. If you passed `<base>` there, add `--base
+     <base>`. Without it, `prune` compares with another branch and calls landed work
+     `NOT landed`.
+   - Your own worktree can say `keep` and `touched 5m ago` when its work has landed,
+     because `prune` leaves a worktree alone for an hour. You know that you are done with
+     it, so remove it by its path all the same.
+   - Removing a worktree deletes the files in it that git ignores. `git -C <worktree>
+     status --short --ignored` marks them with `!!`. Copy a file that you still need,
+     such as `.env`, first.
+   - `git worktree remove` refuses when there are uncommitted changes. Do not add
+     `--force`: tell the user which files they are.
+   - `branch -D` also deletes commits that did not land. Before you run it, check that
+     the line says `landed` or `fresh`, or that the user gave the work up. A branch whose
+     several commits landed as one squashed commit says `NOT landed`, because `prune`
+     compares commit by commit. For that one, check that the work is in the base.
 
 ## Other cases
 
@@ -160,3 +176,6 @@ tool. This needs `.claude/` to be a real directory, not a symlink.
   running session. Leave it, and tell the user.
 - **Git's state does not match your last action.** Read `git reflog` before
   concluding something is broken; another session may have moved it.
+
+_Version: 3_
+_Last modified: 2026-12-28_

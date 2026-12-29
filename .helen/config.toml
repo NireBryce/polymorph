@@ -1,7 +1,7 @@
 # Shared skills copied from https://github.com/NireBryce/helen. `just helen sync`
 # writes skills/remote/, lock.json, and helen.py: change those in helen, and put what is
 # true only here in skills/extensions/<name>.md.
-skills = ["boyscouting", "docs-sync", "guards-without-hooks", "handoff", "investigate-bug", "plain-prose", "propose-issue", "record-a-lesson", "ship", "use-a-worktree"]
+skills = ["boyscouting", "docs-sync", "explain-tricky-code", "fact-hygiene", "git-archaeology", "guards-without-hooks", "handoff", "investigate-bug", "plain-prose", "propose-issue", "record-a-lesson", "repo-status", "security-release", "ship", "trim-docs", "use-a-worktree"]
 
 [use-a-worktree]
 base = "origin/experimental"
@@ -24,6 +24,9 @@ repo = "NireBryce/polymorph"
 base = "experimental"
 promote-to = "main"
 remove-worktree = true
+
+[repo-status]
+command = "just repo-status"
 
 # What follows is written by helen into .github/, .agents/hooks/, and .agents/checks/.
 # Change it here, run `just helen <table> compare`, then `just helen <table> sync`.
@@ -94,7 +97,7 @@ trunk = "experimental"
 # No [rules]: ZCode does not read rule files, and `just self-check` fails on a gap.
 
 [checks]
-names = ["no-faces", "short-names", "trailers"]
+names = ["no-faces", "short-names", "skill-stamps", "step-refs", "trailers"]
 
 [checks.short-names]
 baseline = "scripts/short-names-baseline.json"

@@ -16,9 +16,18 @@ guards-test:
 check:
     nix flake check
 
-# Mechanical doc checks: skills listed, links resolve, every CLI subcommand documented, banner, no home paths, YAML values YAML can parse
+# Mechanical doc checks: skills listed, links resolve, every CLI subcommand documented, banner, no home paths, YAML values YAML can parse, steps of skills that exist
 docs:
     python3 tests/docs.py
+    python3 .agents/checks/step_refs.py
+
+# Each skill of this repo ends with a version and a date; fails when one changed and its version did not
+stamps:
+    python3 .agents/checks/skill_stamps.py check --base origin/experimental
+
+# Set the version and the date of each skill of this repo that changed
+stamps-update:
+    python3 .agents/checks/skill_stamps.py update --base origin/experimental
 
 # Byte-compile, stdlib-only imports, no committed build output, no kaomoji or text faces, no new one-letter names
 lint:
@@ -45,7 +54,7 @@ reference-check:
 self-check:
     python3 scripts/self_check.py
 
-# Replay .polymorph/basecamp/scenarios.toml's hook scenarios against this repo's own guard (needs jq, as the guard does; guards-test runs them too); skill scenarios are listed, not run
+# Replay .polymorph/basecamp/scenarios.toml's hook scenarios against this repo's own guard (guards-test runs them too); skill scenarios are listed, not run
 scenarios:
     PYTHONPATH=src python3 -m polymorph manage scenarios
 
@@ -65,12 +74,16 @@ vendor-backchannel *args:
 helen *args:
     python3 .helen/helen.py "$@"
 
+# What is due here: newer files in helen, old dates, open pull requests (skill repo-status; network, or `--offline`)
+repo-status *args:
+    python3 .helen/skills/remote/repo-status/scripts/repo_status.py "$@"
+
 # Fail if a shared skill's copy was edited or its link is missing
 helen-check:
     python3 .helen/helen.py check
 
 # Everything CI runs. Without just: python3 scripts/run_recipe.py preflight
-preflight: test guards-test docs lint check self-check agent-log-check helen-check
+preflight: test guards-test docs stamps lint check self-check agent-log-check helen-check
 
 # Point git at .githooks (pre-commit runs docs and lint; commit-msg fixes the Claude trailer and refuses faces)
 install-hooks:

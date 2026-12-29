@@ -18,7 +18,8 @@ Use this skill when both of these are true:
   and only in a session that started in this repository. Other programs, and other tools that
   run a command, do not, unless the repository says so.
 
-A skill with the line `**Needs:** bash-guards` expects these hooks to run.
+"bash-guards" is a name for all of these hooks together. A skill with the line
+`**Needs:** bash-guards` expects them to run.
 
 Do not use it in Claude Code with the `Bash` tool, in a session that started in this
 repository. The hooks run there already.
@@ -91,3 +92,6 @@ this repository look for. Without an extension, use the list in step 2.
 - **The exit status is 4 because there is no hook for `Bash`.** The repository has no guard.
   Follow the rules in its `AGENTS.md`, and ask the user before a command that can destroy
   something.
+
+_Version: 2_
+_Last modified: 2026-12-27_
