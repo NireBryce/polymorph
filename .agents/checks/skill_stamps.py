@@ -31,6 +31,7 @@ pull request on GitHub Actions the base is the branch that the pull request goes
 
 It reads each SKILL.md below `.agents/skills`, or below each --folder, that git does not
 ignore. It does not read one behind a link, because that is a copy or has its own place.
+A --folder that does not exist is wrong use, because a check of nothing would pass.
 
 Exit status: 0 when each skill is right, 1 when one is not, 2 on wrong use.
 """
@@ -93,8 +94,11 @@ def by_skill(names):
 def skills_here(repo, folders):
     names = git(repo, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
                 *folders)
+    if names is None:
+        # Without a list of files there is nothing to check, and that would pass.
+        sys.exit(f"skill_stamps: git cannot list the files in {', '.join(folders)}")
     skills = {}
-    for folder, files in by_skill(sorted(set((names or "").split("\0")) - {""})).items():
+    for folder, files in by_skill(sorted(set(names.split("\0")) - {""})).items():
         contents = {}
         for name in files:
             path = repo / name
@@ -217,7 +221,11 @@ def main():
     top = git(pathlib.Path(__file__).resolve().parent, "rev-parse", "--show-toplevel")
     if top is None:
         sys.exit("skill_stamps: this file is not in a git repository")
-    bad = run(pathlib.Path(top.strip()), args.command == "update", args.base,
+    repo = pathlib.Path(top.strip())
+    missing = [folder for folder in args.folder or () if not (repo / folder).is_dir()]
+    if missing:
+        parser.error(f"there is no folder {', '.join(missing)} in {repo}")
+    bad = run(repo, args.command == "update", args.base,
               args.folder or [".agents/skills"])
     if bad:
         print("Run skill_stamps.py update with the same options")
