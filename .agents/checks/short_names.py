@@ -3,7 +3,8 @@
 # config.toml. Change it there: `helen.py check` fails on an edit here.
 """Fail when a Python file gets a new name of one letter.
 
-  short_names.py check            fail when a file has more or fewer than its baseline
+  short_names.py check            fail when a file has more or fewer than its baseline,
+                                  or when it cannot be read
   short_names.py list [<path>...] print each one, with its file and line
   short_names.py update           write the counts of now into the baseline
 
@@ -81,22 +82,26 @@ def find_sites(source):
 
 
 def sites_by_file(files):
-    """{file: its sites}, without the files that have none. A file that cannot be read
-    is named, and the others are read all the same."""
-    found = {}
+    """({file: its sites}, [files that cannot be read]). A file that has no sites is in
+    neither. A file that cannot be read is named, and the others are read all the same."""
+    found, unread = {}, []
     for name in files:
         try:
             sites = find_sites((REPO / name).read_text())
         except (SyntaxError, UnicodeDecodeError, OSError) as error:
             print(f"short_names: skipped {name}: {error}", file=sys.stderr)
+            # A file that is deleted and still in the index has no names.
+            if not isinstance(error, FileNotFoundError):
+                unread.append(name)
             continue
         if sites:
             found[name] = sites
-    return found
+    return found, unread
 
 
 def count_by_file(files):
-    return {name: len(sites) for name, sites in sites_by_file(files).items()}
+    found, unread = sites_by_file(files)
+    return {name: len(sites) for name, sites in found.items()}, unread
 
 
 def load_baseline():
@@ -111,9 +116,10 @@ def write_baseline(counts):
 
 
 def cmd_check():
-    counts = count_by_file(tracked_python_files())
+    counts, unread = count_by_file(tracked_python_files())
     baseline = load_baseline()
-    problems = []
+    problems = [f"{name}: cannot be read, so its names are not checked. Correct it, or add "
+                "it to `exclude`." for name in unread]
     for name, count in sorted(counts.items()):
         allowed = baseline.get(name, 0)
         if count > allowed:
@@ -124,7 +130,7 @@ def cmd_check():
             problems.append(
                 f"{name}: down to {count} from a baseline of {allowed}. "
                 f"Run `short_names.py update` and commit the smaller baseline.")
-    for name in sorted(set(baseline) - set(counts)):
+    for name in sorted(set(baseline) - set(counts) - set(unread)):
         problems.append(
             f"{name}: now clean (or removed) but still in the baseline. "
             f"Run `short_names.py update` and commit the smaller baseline.")
@@ -139,7 +145,7 @@ def cmd_check():
 
 def cmd_list(paths):
     shown = 0
-    for name, sites in sites_by_file(paths or tracked_python_files()).items():
+    for name, sites in sites_by_file(paths or tracked_python_files())[0].items():
         for line, variable in sites:
             print(f"{name}:{line}: {variable}")
             shown += 1
@@ -148,7 +154,10 @@ def cmd_list(paths):
 
 
 def cmd_update():
-    counts = count_by_file(tracked_python_files())
+    counts, unread = count_by_file(tracked_python_files())
+    # The number of a file that cannot be read is not known, so the old one stays.
+    baseline = load_baseline()
+    counts |= {name: baseline[name] for name in unread if name in baseline}
     write_baseline(counts)
     print(f"wrote {BASELINE.name}: {len(counts)} file(s)")
     return 0

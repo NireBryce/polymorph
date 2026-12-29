@@ -1,7 +1,7 @@
 ---
 name: ship
 description: Lands work through a branch, a pull request, one question to the user, the merge, and deleting the branch.
-when_to_use: A bare push, ship it, land this or merge this, or any ask to get changes onto the branch that work lands on.
+when_to_use: A bare push, ship it, land this, merge this, ship and land or ship it and land, also with a review, or any ask to get changes onto the branch that work lands on. Never push to that branch directly.
 ---
 
 # Landing work
@@ -11,7 +11,8 @@ when_to_use: A bare push, ship it, land this or merge this, or any ask to get ch
 ## Applies to
 
 Use this skill when the user asks to get changes onto the branch that work lands
-on: a bare "push", "ship it", "land this", "merge this".
+on: a bare "push", "ship it", "land this", "merge this", or "ship and land", also with a
+review. No phrase answers the question of step 7 in advance, unless the extension says so.
 
 Other asks about git are not this:
 
@@ -189,5 +190,5 @@ differ:
 - **It was merged on the web page.** `land` refuses, and the branch is still here.
   Check that its commits are in `<base>` before you delete it.
 
-_Version: 1_
-_Last modified: 2026-12-27_
+_Version: 2_
+_Last modified: 2026-12-28_

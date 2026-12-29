@@ -1,8 +1,8 @@
 {
   "source": "helen",
-  "commit": "663cea986b8b5d7de00abd65b3fc1a34e44c5e6c483efe7b148ca804a45ba87a",
-  "version": "0.1.2",
-  "updated": "2026-12-28",
+  "commit": "9ab896bae47e739011684ba8c2d12e163816881829afcd707658291fbb6c8225",
+  "version": "0.2.1",
+  "updated": "2026-12-29",
   "config": {
     "files": [
       "pull-request",

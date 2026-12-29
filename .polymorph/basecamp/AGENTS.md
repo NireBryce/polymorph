@@ -30,6 +30,8 @@ loadout manager (its role), onboarding run, gap report — is fixed in
   merge and branch deletion. Work lands on `experimental` by default;
   `main` takes stabilized updates from it, by PR, once stable. Neither
   branch takes a direct push.
+- **After you fix a security issue, suggest a promotion to `main`** to the user
+  (skill `security-release`).
 - **Branching work happens in its own worktree** (skill `use-a-worktree`).
 - **File issues and PRs only in `NireBryce/polymorph`**, unless the user
   names another project in their own message (skill `propose-issue`).
@@ -188,10 +190,11 @@ exit status separately, or use `set -o pipefail`.
 | `explain-tricky-code` | comments that teach a mechanism the code alone does not show |
 | `trim-docs` | making a doc or a skill shorter without losing a fact |
 | `handoff` | ending a session with a PR whose body is the handoff note |
+| `security-release` | suggesting a promotion after a security fix |
 | `repo-status` | saying what is due here; also when a line that starts with `repo-status:` appears |
 | `guards-without-hooks` | asking the git guard about a command, in a harness that does not run the hooks |
 
-`use-a-worktree`, `propose-issue`, `boyscouting`, `investigate-bug`, `handoff`, `plain-prose`, `docs-sync`, `explain-tricky-code`, `fact-hygiene`, `git-archaeology`, `guards-without-hooks`, `record-a-lesson`, `repo-status`, `ship`, and `trim-docs` are links to copies of
+`use-a-worktree`, `propose-issue`, `boyscouting`, `investigate-bug`, `handoff`, `plain-prose`, `docs-sync`, `explain-tricky-code`, `fact-hygiene`, `git-archaeology`, `guards-without-hooks`, `record-a-lesson`, `repo-status`, `security-release`, `ship`, and `trim-docs` are links to copies of
 [helen](https://github.com/NireBryce/helen)'s skills in `.helen/skills/remote/`. Do not edit
 a copy: `just helen-check` fails on it. Put what is true only here in
 `.helen/skills/extensions/<name>.md`, which the skill's first step reads.
